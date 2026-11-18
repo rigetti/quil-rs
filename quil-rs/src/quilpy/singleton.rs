@@ -58,7 +58,7 @@ impl PyModuleSingletonExt for Bound<'_, PyModule> {
 /// ```rust,ignore
 /// /// The type of the single `MySingleton` instance.
 /// #[derive(Copy, Clone, Debug, Default, Hash, PartialEq, Eq)]
-/// #[pyclass(frozen, eq, hash, from_py_object)]
+/// #[pyclass(frozen, eq, hash, skip_from_py_object)]
 /// struct MySingletonType;
 ///
 /// py_singleton!(MySingletonType, "MySingleton", |py| MySingletonType);
@@ -73,6 +73,13 @@ impl PyModuleSingletonExt for Bound<'_, PyModule> {
 /// to ensure that the singleton instance is only created once.
 /// To actually create that instance and add it to the module,
 /// use [`PyModuleSingletonExt::add_singleton`] during module initialization.
+///
+/// This macro implements [`IntoPyObject`] and [`FromPyObject`],
+/// so you should not implement those traits yourself,
+/// and in fact should likely mark the type with `skip_from_py_object` to avoid conflicts.
+/// You can also derive `Copy` and `Clone` for the type,
+/// and in fact this is the impetus for implementing `FromPyObject` here,
+/// as otherwise `clippy` will complain that `clone` is called on a type that implements `Copy`.
 macro_rules! py_singleton {
     ($T:ty, $name:expr, |$py:ident| $value:expr $(,)?) => {
         impl $crate::quilpy::singleton::PySingleton for $T {
@@ -89,13 +96,23 @@ macro_rules! py_singleton {
             }
         }
 
-        impl<'py> IntoPyObject<'py> for $T {
+        impl<'py> ::pyo3::IntoPyObject<'py> for $T {
             type Target = Self;
-            type Output = Bound<'py, Self::Target>;
-            type Error = PyErr;
+            type Output = ::pyo3::Bound<'py, Self::Target>;
+            type Error = ::pyo3::PyErr;
 
             fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
                 Ok(<$T as $crate::quilpy::singleton::PySingleton>::get(py)?.to_owned())
+            }
+        }
+
+        // Writing this implementation requires the type is `skip_from_py_object`,
+        // but it makes more sense to do that and derive `Copy` and `Clone`.
+        impl<'a, 'py> ::pyo3::FromPyObject<'a, 'py> for $T {
+            type Error = ::pyo3::CastError<'a, 'py>;
+
+            fn extract(obj: ::pyo3::Borrowed<'a, 'py, PyAny>) -> Result<Self, Self::Error> {
+                obj.cast_exact::<Self>().map(|_| Self)
             }
         }
 

@@ -383,7 +383,7 @@ pyo3_stub_gen::impl_stub_type!(Instruction = PyInstruction);
 #[derive(Copy, Clone, Debug, Default, Hash, PartialEq, Eq)]
 #[cfg_attr(feature = "stubs", gen_stub_pyclass)]
 #[pyclass(module = "quil._quil.instructions",
-    extends = PyInstruction, from_py_object, frozen, eq, hash
+    extends = PyInstruction, skip_from_py_object, frozen, eq, hash
 )]
 pub(crate) struct HaltType;
 
@@ -391,7 +391,7 @@ pub(crate) struct HaltType;
 #[derive(Copy, Clone, Debug, Default, Hash, PartialEq, Eq)]
 #[cfg_attr(feature = "stubs", gen_stub_pyclass)]
 #[pyclass(module = "quil._quil.instructions",
-    extends = PyInstruction, from_py_object, frozen, eq, hash
+    extends = PyInstruction, skip_from_py_object, frozen, eq, hash
 )]
 pub(crate) struct NopType;
 
@@ -399,7 +399,7 @@ pub(crate) struct NopType;
 #[derive(Copy, Clone, Debug, Default, Hash, PartialEq, Eq)]
 #[cfg_attr(feature = "stubs", gen_stub_pyclass)]
 #[pyclass(module = "quil._quil.instructions",
-    extends = PyInstruction, from_py_object, frozen, eq, hash
+    extends = PyInstruction, skip_from_py_object, frozen, eq, hash
 )]
 pub(crate) struct WaitType;
 
@@ -823,6 +823,7 @@ submit! {
 #[cfg_attr(feature = "stubs", gen_stub_pymethods)]
 #[pymethods]
 impl CalibrationDefinition {
+    #[expect(clippy::too_many_arguments)]
     #[pyo3(signature = (
             identifier = None,
             instructions = None,

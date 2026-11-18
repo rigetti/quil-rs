@@ -757,7 +757,7 @@ impl Expression {
 #[cfg_attr(feature = "stubs", gen_stub_pyclass)]
 #[cfg_attr(
     feature = "python",
-    pyo3::pyclass(module = "quil._quil.expression", extends = PyExpression, eq, frozen, hash, from_py_object)
+    pyo3::pyclass(module = "quil._quil.expression", extends = PyExpression, eq, frozen, hash, skip_from_py_object)
 )]
 #[cfg_attr(not(feature = "python"), strip_pyo3)]
 pub(crate) struct PiType;
