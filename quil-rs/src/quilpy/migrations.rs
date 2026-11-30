@@ -128,8 +128,8 @@ pub(crate) fn aliased_impl<A, B, R>(
 /// You should also provide type stub `@overload`s for the different accepted signatures,
 /// marking the old signatures with `@deprecated` in the docstring.
 ///
-/// For examples, see the types in [`crate::instruction::quilpy`],
-/// such as the constructor [`crate::instruction::PauliTerm::__new__`].
+/// For examples, see the methods in the [`crate::instruction::quilpy`] module,
+/// or consider the constructor [`crate::instruction::PauliTerm::__new__`].
 #[derive(FromPyObject)]
 pub(crate) enum Migrate<New, Old> {
     New(New),
