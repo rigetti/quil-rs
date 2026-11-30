@@ -31,11 +31,11 @@ use crate::quilpy::errors::PyValueError;
 /// # Examples
 ///
 /// Below is a function that shows the typical expected usage of this macro.
-/// It accpets `foo("X")`, `foo(name="X")`, and `foo(nm="X")`,
+/// It accepts `foo("X")`, `foo(name="X")`, and `foo(nm="X")`,
 /// but not `foo(name="X", nm="X")` nor `foo("X", nm="X")`.
 /// The old `nm` parameter has been made keyword-only, so `foo("X", "X")` is also rejected.
-/// If both are arguments `None`, the returns the default value for `String`, which is `""`.
-/// Note that that permits `foo()`, `foo(name=None, nm=None)`, and `foo("X", nm=None)`;
+/// If both arguments are `None`, this returns the default value for `String`, which is `""`.
+/// Note that this permits `foo()`, `foo(name=None, nm=None)`, and `foo("X", nm=None)`;
 /// use `@overload`s to provide type stubs that indicate the accepted parameter combinations.
 ///
 /// ```rust,ignore
