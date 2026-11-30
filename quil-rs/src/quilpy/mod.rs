@@ -236,7 +236,7 @@ impl pyo3_stub_gen::PyStubType for NonZeroU64 {
 /// fn foo(values: Seq<ParameterLike, Parameter>) {
 ///     // `Into<Vec<Parameter>>` is equivalent to accessing the inner `values.0`.
 ///     // No conversion happens here, because `Parameters` are extracted directly
-///     // or created from an extracted `str`s at the moment of extraction,
+///     // or created from extracted `str`s at the moment of extraction,
 ///     // avoiding the intermediary `Vec<ParameterLike>`.
 ///     let values: Vec<Parameter> = values.into();
 /// }
@@ -267,19 +267,19 @@ impl pyo3_stub_gen::PyStubType for NonZeroU64 {
 /// because it would require a `From<Vec<ExpressionLike>> for Vec<Expression>` implementation,
 /// and even if that implementation existed, we'd be back with downside 1 from above.
 ///
-/// We _could_ use `#[gen_stub(override_type(type_repr = "typing.Sequence[...]", imports=("typing")))],
+/// We _could_ use `#[gen_stub(override_type(type_repr = "typing.Sequence[...]", imports=("typing")))]`,
 /// but that's verbose and error-prone (since the `...` must be a string literal).
 ///
 /// This type solves it by extracting (with possible conversions) into `Vec<U>`,
 /// provides a `PyStubType` implementation matching `Vec<U>`,
-/// and provides an `From<Seq<T, U>> for Vec<T>` implementation:
+/// and provides a `From<Seq<T, U>> for Vec<T>` implementation:
 /// you can use it with `pickleable_new!` by writing `field: Vec<T> as Seq<U, T>`,
 /// and you'll get a reasonably efficient extraction with the correct type stubs.
 ///
 /// # Other Examples
 ///
 /// For real use-cases, look for instances that accept `Vec<ExpressionLike>` or `Vec<QubitLike>`
-/// within the [`crate::instructions::quilpy`] module.
+/// within the [`crate::instruction::quilpy`] module.
 ///
 /// This is most useful with `pickleable_new!` for a field with type `Vec<U>`
 /// that should be extracted using the [`FromPyObject`] implementation of `T`:
@@ -677,7 +677,7 @@ where
 /// When `__getnewargs__` needs to return different types depending on the value of `self`
 /// (in particular, when `self` is an enumerated type with multiple variants),
 /// set the return type of `__getnewargs__` to `PyResult<NewArgs<'py, T>>`,
-/// where `T` is a type that has a `PyStubType` implementation as the union return types;
+/// where `T` is a type that has a `PyStubType` implementation as the union of return types.
 /// You can use `impl_newargs!(T = A | B | ...)` to generate one as an empty struct type.
 ///
 /// To easily construct the return value, you can use the `IntoNewArgs` trait,
@@ -748,10 +748,10 @@ impl From<CastAsError<'_, '_>> for PyErr {
 ///
 /// This avoids [`IntoPyObject::Target`] of [`PyAny`], by using [`DerefToPyAny`] as a bound,
 /// since it's specifically NOT implemented for [`PyAny`] itself,
-/// but is implemented fo basically every other Python object.
+/// but is implemented for basically every other Python object.
 ///
 /// Note that if [`CastAs::PyType`] is [`PyAny`], then the `cast` will always succeed.
-/// Since the point of [`CastAs`] is to avoid the [cost of of an `extract` chain][extract-cost],
+/// Since the point of [`CastAs`] is to avoid the [cost of an `extract` chain][extract-cost],
 /// using it as `PyType` would be counterproductive
 /// (though not necessarily incorrect, just as inefficient as not using `CastAs` at all).
 ///
@@ -905,9 +905,9 @@ pub(crate) use impl_stub_enum;
 ///
 /// Ideally, we'd be able to just implement the [`PyStubType`] for `Parameter` ourselves,
 /// but unfortunately, we need to tell the stub generator about the `Parameter` type
-/// in order to for it to correctly add stubs for its methods
+/// in order for it to correctly add stubs for its methods
 /// (we did so with `#[gen_stub_pyclass]`, but we'd have the same problem if we did it manually),
-/// and by doing so, the it'll end up with a blanket implementation of [`PyStubType`].
+/// and by doing so, it'll end up with a blanket implementation of [`PyStubType`].
 ///
 /// Moreover, the [`FromPyObject`] implementation for `Parameter` is pretty verbose,
 /// and by virtue of having it, we _can't_ type a function in a way

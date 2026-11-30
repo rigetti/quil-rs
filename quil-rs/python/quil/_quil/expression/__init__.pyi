@@ -302,7 +302,7 @@ class PiType(Expression):
         """
     def __reduce__(self) -> str:
         r"""
-        Returns the name of the singleton instance relative its module.
+        Returns the name of the singleton instance relative to its module.
         
         Enables [`pickling`][] of singleton instances.
         

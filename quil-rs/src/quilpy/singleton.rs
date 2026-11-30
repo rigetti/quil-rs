@@ -16,7 +16,7 @@ use pyo3::{prelude::*, PyClass};
 ///     const NAME: &'static str = "None";
 ///     fn get(py: Python<'_>) -> PyResult<&Bound<'_, Self>> {
 ///         static CELL: PyOnceLock<Py<NoneType>> = PyOnceLock::new();
-///         CELL.get_or_try_init(py, || Py::new(py, NoneType))
+///         CELL.get_or_try_init(py, || Py::new(py, NoneType)).map(|inst| inst.bind(py))
 ///     }
 /// }
 ///
@@ -120,7 +120,7 @@ macro_rules! py_singleton {
         #[cfg_attr(feature = "stubs", gen_stub_pymethods)]
         #[pymethods]
         impl $T {
-            // It might seems strange to have a constructor at all,
+            // It might seem strange to have a constructor at all,
             // but it matches how Python handles singletons.
             // For example, `types.NoneType() is None`.
             /// Get a reference to the singleton instance of this type.
@@ -129,7 +129,7 @@ macro_rules! py_singleton {
                 <Self as $crate::quilpy::singleton::PySingleton>::get(py)
             }
 
-            /// Returns the name of the singleton instance relative its module.
+            /// Returns the name of the singleton instance relative to its module.
             ///
             /// Enables [`pickling`][] of singleton instances.
             ///

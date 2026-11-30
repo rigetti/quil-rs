@@ -309,13 +309,13 @@ class InstructionSourceMap:
     r"""
     A source map describing how instructions in a source program were
     expanded into a target program. Each entry describes an instruction
-    index in the source program which were expanded accordingto either
+    index in the source program which was expanded according to either
     a calibration or a sequence gate definition.
     """
     def entries(self) -> builtins.list[InstructionSourceMapEntry]: ...
     def list_sources_for_calibration_used(self, calibration_used: CalibrationSource) -> builtins.list[builtins.int]:
         r"""
-        Given a particular calibration (`DEFCAL` or `DEFCAL MEASURE`), =
+        Given a particular calibration (`DEFCAL` or `DEFCAL MEASURE`),
         return the locations in the source which were expanded using that calibration.
         
         This is `O(n)` where `n` is the number of first-level calibration expansions performed,
@@ -675,7 +675,7 @@ class Program:
         Expand any instructions in the program which have a matching sequence gate definition, leaving
         the others unchanged.
         
-        Recurses though each instruction while ensuring there is no cycle in the expansion graph (i.e. no sequence
+        Recurses through each instruction while ensuring there is no cycle in the expansion graph (i.e. no sequence
         gate definitions expand directly or indirectly into itself).
         
         :param predicate: If provided, only sequence gate definitions which match the predicate will be expanded.
@@ -748,7 +748,7 @@ class Program:
         the others unchanged. Note, the new program will drop any gate definitions which are no longer
         referenced in the program.
         
-        Recurses though each instruction while ensuring there is no cycle in the expansion graph (i.e. no sequence
+        Recurses through each instruction while ensuring there is no cycle in the expansion graph (i.e. no sequence
         gate definitions expand directly or indirectly into itself).
         
         :param predicate: If provided, only sequence gate definitions which match the predicate will be expanded.

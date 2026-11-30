@@ -181,7 +181,7 @@ pyo3_stub_gen::inventory::submit! {
                 r"""Compute the power of this `PauliTerm`.
 
                 Note: This method additionally supports `float`, but cannot be typed as such
-                due a limitation within [the Python type system specification][type_spec]
+                due to a limitation within [the Python type system specification][type_spec]
                 concerning the [special case for `float` and `complex`][special_case].
                 Type checkers like `mypy` and Pyright implement that special case unsoundly
                 by treating `float := int | float` and `complex := int | float | complex`,
@@ -367,7 +367,7 @@ impl PauliTerm {
     /// term = PauliTerm.from_list([(PauliGate.X, 0), (PauliGate.Y, "q"), ("I", None)], 1.5)
     /// ```
     ///
-    /// Note that to be valid `quil`, the  `coefficient` must be real-valued
+    /// Note that to be valid `quil`, the `coefficient` must be real-valued
     /// and only reference real numeric literals or parameters.
     // Developer note:
     // The stubs for the documented constructors are added manually above.
@@ -496,7 +496,7 @@ impl PauliTerm {
         self.clone()
     }
 
-    /// Create [`Program`] from the [`PauliTerm`].
+    /// Create a [`Program`] from the [`PauliTerm`].
     #[getter]
     fn program(&self) -> PyResult<Program> {
         let mut program = Program::new();
@@ -674,7 +674,7 @@ impl PauliTerm {
     ///
     /// As with other operations on this type,
     /// the arguments and coefficient may be rearranged and/or simplified,
-    /// so logically equivalent results may not be identical one another.
+    /// so logically equivalent results may not be identical to one another.
     /// The simplifications and rearrangements are not guaranteed to be stable across versions,
     /// and may change the observable behavior of a program when executed on a QPU.
     ///
@@ -693,7 +693,7 @@ impl PauliTerm {
     /// # Special Cases for Integer Exponents
     ///
     /// When `k` is an even integer, `(-1)^k = 1`, so `a = 1`, `b = 0`, and `T^k = c^k * I`.
-    /// When `k` is an odd integer,  `(-1)^k = 0`, so `a = 0`, `b = 1`, and `T^k = c^k * P`.
+    /// When `k` is an odd integer, `(-1)^k = 0`, so `a = 0`, `b = 1`, and `T^k = c^k * P`.
     /// Thus, we can simplify the result to a single `PauliTerm` when given an integer exponent.
     /// If the existing term's coefficient is numeric, we simplify the result to its numeric form.
     ///
@@ -704,7 +704,7 @@ impl PauliTerm {
     /// # Large Integer, Complex Numbers, and General Expressions
     ///
     /// Large integers, floats, and complex numbers are converted to [`Expression::Number`]s,
-    /// and `str`s are converted to [`Expression::Variable`]s.
+    /// and `str`s are converted to [`Expression::Variable`]s,
     /// and general [`Expression`]s are used directly.
     ///
     /// General [`Expression`]s are supported via the above substitutions, processed symbolically.
@@ -714,9 +714,8 @@ impl PauliTerm {
     /// as with the numeric case, the exact [`Expression`]s produced may be simplified
     /// when the existing term's coefficient is numeric.
     ///
-    /// For non-integer exponents, we
-    ///
-    /// evaluated via the principal branch
+    /// For non-integer exponents, `(-1)^k` is
+    /// evaluated via the principal branch,
     /// which in general results in complex coefficients,
     /// and hence the two-term `PauliSum` result.
     ///
@@ -777,7 +776,7 @@ impl PauliTerm {
                 return powi(self, exponent).into_bound_py_any(py);
             }
 
-            // If the complex number is small integer, use the shortcut.
+            // If the complex number is a small integer, use the shortcut.
             PauliExponent::Complex(n)
                 if n.im == 0.0
                     && n.re.fract() == 0.0
@@ -880,7 +879,7 @@ impl PauliTerm {
     #[staticmethod]
     fn from_compact_str(str_pauli_term: &str) -> PyResult<Self> {
         let mut arguments = Vec::new();
-        // A valid string consists of an expression followed by a sequence terms,
+        // A valid string consists of an expression followed by a sequence of terms,
         // which are each a Pauli operator and a (possibly parenthesized) qubit identifier.
         // The operators act as delimiters, as "<expr>*<op><qubit><op><qubit>...".
         let mut parts = str_pauli_term.match_indices(&['X', 'Y', 'Z', 'I']);
@@ -915,7 +914,7 @@ impl PauliTerm {
                 return Err(err("missing qubit identifier after final operator"));
             }
 
-            // Special-case for backwards compatbility: accept a numeric qubit identifier,
+            // Special-case for backwards compatibility: accept a numeric qubit identifier,
             // even though it isn't a valid Quil identifier. Prefix it with `q` to make it valid.
             let qubit = if qubit.matches(char::is_alphabetic).next().is_some() {
                 qubit.to_string()
@@ -1309,7 +1308,7 @@ impl std::ops::Mul<PauliSum> for PauliSum {
 /// substitutions) to a [`Complex64`] whose magnitude is within `1e-10` of zero.
 ///
 /// If the expression can't be evaluated without substitution (e.g. it's symbolic,
-/// containing a [`Expression::Variable`] or [`Expression::Address`]), this conservatively
+/// containing an [`Expression::Variable`] or [`Expression::Address`]), this conservatively
 /// returns `false`, since we can't determine whether it's "close to zero" in that case.
 fn is_close_to_zero(expression: &Expression) -> bool {
     let no_variables: HashMap<String, Complex64> = HashMap::new();
@@ -1326,7 +1325,7 @@ impl PauliSum {
     /// (since, by construction, a given [`PauliTerm`] only ever has a single operator per qubit).
     ///
     /// Terms sharing a key have their coefficients summed together (using [`simple!`] to keep
-    /// the result as a [`Expression::Number`] when possible); if the combined coefficient
+    /// the result as an [`Expression::Number`] when possible); if the combined coefficient
     /// evaluates to (numerically close to) zero, the term is dropped entirely. Terms whose
     /// coefficient can't be evaluated without substitution (i.e. symbolic expressions) are
     /// never dropped on this basis, since we can't determine whether the result is zero.

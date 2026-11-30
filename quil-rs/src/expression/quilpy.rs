@@ -282,7 +282,7 @@ impl From<ExpressionLike> for Expression {
 
 /// Convert an [`Expression`] into an [`ExpressionLike`].
 ///
-/// Occassionally, it's useful to call a Python-exposed function that takes an `ExpressionLike`
+/// Occasionally, it's useful to call a Python-exposed function that takes an `ExpressionLike`
 /// using an existing `Expression`. Ideally, we'd be able to take an `impl Into<Expression>`,
 /// but since such functions cannot be used with PyO3, we need to convert it instead.
 impl From<Expression> for ExpressionLike {
@@ -380,8 +380,8 @@ impl<T: PyClass<BaseType = PyExpression>> AsView for Bound<'_, T> {
         } else {
             // There are two ways to trigger this panic:
             // - In Python, subclass `Expression` (which we don't support) and get it here.
-            //   This will typically manifest as an exception, or else crash the interpretter;
-            //   either way, the user will see a message telling them don't subclass `Expression`.
+            //   This will typically manifest as an exception, or else crash the interpreter;
+            //   either way, the user will see a message telling them not to subclass `Expression`.
             // - In Rust, add a new `#[pyclass(extends = PyExpression)]`
             //   but forget to update this implementation.
             //   That should not be possible due to the `PythonExpression` bound.
@@ -712,7 +712,7 @@ impl PyExpression {
         let arr = match dtype {
             None => {
                 // Without a dtype, attempt to simplify the expression to a complex number.
-                // If that isn't possible, fallback to the object representation.
+                // If that isn't possible, fall back to the object representation.
                 if let Ok(simplified) = PyExpression::__complex__(slf) {
                     scalar_array(py, simplified)
                 } else {
@@ -840,7 +840,7 @@ impl PartialEq for Parameter {
     }
 }
 
-/// Wrapper around [`Parameter`] with type stubs that indicate it the method accepts `str`s, too.
+/// Wrapper around [`Parameter`] with type stubs that indicate that the method accepts `str`s, too.
 #[derive(Clone, Debug, Hash, PartialEq, Eq, FromPyObject)]
 #[cfg_attr(feature = "stubs", derive(IntoPyObject))]
 pub(crate) struct ParameterLike(Parameter);
@@ -1244,7 +1244,7 @@ impl InfixOperator {
 ///
 /// In PyQuil v4, users could substitute arbitrary portions of an expression's memory references
 /// via individual `MemoryReference`s.
-/// Using that method now now will raise deprecation warnings, but it will still work for now.
+/// Using that method now will raise deprecation warnings, but it will still work for now.
 pub(crate) enum MemoryMap {
     /// A contiguous slice of memory values, starting at offset 0.
     /// We assume users will provide all values, and start with this initially.

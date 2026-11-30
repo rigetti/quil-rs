@@ -1,4 +1,4 @@
-//! Types and helpers for working with [`MemoryReference`] and [`Delcaration`] from Python.
+//! Types and helpers for working with [`MemoryReference`] and [`Declaration`] from Python.
 
 use pyo3::{
     exceptions::PyValueError,
@@ -24,7 +24,7 @@ use crate::{
 // TODO: This should probably be in a different module.
 /// A trait for types that might be able to provide a [`Borrowed`] to Python data.
 pub(crate) trait TryAsBorrowed<T> {
-    /// If `self` is a Python object that can be borrowed as a `T` return a [`Borrowed`] to it.
+    /// If `self` is a Python object that can be borrowed as a `T`, return a [`Borrowed`] to it.
     fn try_borrow<'a, 'py>(&'a self, py: Python<'py>) -> Option<Borrowed<'a, 'py, T>>;
 }
 
@@ -44,13 +44,13 @@ pub(crate) struct MemoryReferencePair {
 ///
 /// If a Python user derives values from [`Declaration`]s to use as [`MemoryReference`]s,
 /// we can provide additional validation when they use them to create instructions.
-/// See [`DeclarationAt`] for examples how these fit together for program building.
+/// See [`DeclarationAt`] for examples of how these fit together for program building.
 ///
 /// Prefer this to `MemoryReferenceLike` if there would be value (e.g., for validation)
 /// in knowing the underlying [`Declaration`] it is a reference to.
 ///
 /// *Importantly*, this type should probably only be used
-/// if the argument you're extracting is expected to used as a [`MemoryReference`],
+/// if the argument you're extracting is expected to be used as a [`MemoryReference`],
 /// and probably _not_ to derive a new [`Declaration`] or [`DeclarationAt`].
 /// That said, this type does implement [`TryAsBorrowed`] for [`Declaration`],
 /// allowing you to get the underlying [`Declaration`] if it exists.
@@ -170,7 +170,7 @@ impl Declaration {
 ///
 /// # Example
 ///
-/// With use of the warlus operator, you can often write a list of instructions
+/// With use of the walrus operator, you can often write a list of instructions
 /// without needing to explicitly declare `MemoryReference` objects:
 ///
 /// ```python
@@ -227,7 +227,7 @@ impl DeclarationAt {
 
     /// Return a `MemoryReference` to the underlying `Declaration` at the given index.
     ///
-    /// This makes a clone the `Declaration`'s name.
+    /// This makes a clone of the `Declaration`'s name.
     pub fn memref<'py>(&self, py: Python<'py>) -> MemoryReference {
         self.declaration.bind(py).get().memref(self.index)
     }
@@ -388,7 +388,7 @@ impl DeclarationAt {
     /// from quil.instructions import Declaration, ScalarType, UnaryLogic
     ///
     /// x = Declaration("x", ScalarType.INTEGER, 3)
-    /// n = x[2].not()
+    /// n = x[2].not_()
     /// assert isinstance(n, UnaryLogic)
     /// assert n.to_quil() == "NOT x[2]"  # x[2] := ~x[2]
     /// ```

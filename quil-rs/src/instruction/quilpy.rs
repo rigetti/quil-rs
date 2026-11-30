@@ -191,7 +191,7 @@ pub(crate) fn post_init(m: &Bound<'_, PyModule>) -> PyResult<()> {
 }
 
 // As described in the macro's docstring, those prefixed with `*` are `PyInstruction` subclasses,
-// parentheses are variant modifications, and square brackets are methods options,
+// parentheses are variant modifications, and square brackets are method options,
 // the latter supporting `+ ..` to expand to `+ repr + quil`:
 // `*RustType(variant=InstructionVariant, empty=true)[repr + quil + parse + out + is_quil_t(false)]`.
 impl_instruction!([
@@ -273,7 +273,7 @@ impl_instruction!([
 
 /// Superclass for all [`Instruction`] variants in Python.
 ///
-/// The subclasses of this class are the various Quil instructions types.
+/// The subclasses of this class are the various Quil instruction types.
 ///
 /// ```python
 /// >>> from quil.instructions import Instruction, Gate, Qubit
@@ -514,7 +514,7 @@ impl<'a, 'py> FromPyObject<'a, 'py> for BinaryOperandLike {
 /// Things that can be used when we need a `ComparisonOperand` from Python.
 ///
 /// Python users can provide integers, floats, existing `ComparisonOperand` instances,
-/// or things that can be converted into a `MemoryReference`s,
+/// or things that can be converted into `MemoryReference`s,
 /// including `DeclarationAt`s, `Declaration`s, and `MemoryReference`s themselves.
 #[derive(FromPyObject)]
 pub(crate) enum ComparisonOperandLike<'py> {
@@ -981,7 +981,7 @@ pickleable_new! {
             qubits: Vec<Qubit>,
             modifiers: Vec<GateModifier> as Seq<GateModifierDesignator, GateModifier>
         ) -> Result<CalibrationIdentifier, IdentifierValidationError> {
-            // Note that  the parameter order is different for the Python version :(
+            // Note that the parameter order is different for the Python version :(
             Self::new(
                 name,
                 modifiers.into(),
@@ -1364,7 +1364,7 @@ impl Gate {
     }
 
     /// Return a copy of the ``Gate`` with the ``CONTROLLED`` modifier added to it
-    /// using the given control qubit or quibits.
+    /// using the given control qubit or qubits.
     #[pyo3(name = "controlled")]
     #[must_use]
     fn py_controlled(&self, control_qubit: OneOrMore<Qubit>) -> Self {
@@ -1378,7 +1378,7 @@ impl Gate {
     /// Return a copy of the ``Gate`` with the ``FORKED`` modifier added to it.
     ///
     /// Raises a ``GateError`` if the number of provided alternate parameters
-    /// don't equal the number of existing parameters.
+    /// doesn't equal the number of existing parameters.
     #[pyo3(name = "forked")]
     fn py_forked(
         &self,
@@ -1429,7 +1429,7 @@ impl Gate {
     /// Return a list of the indices of the qubits this ``Gate`` acts on,
     /// assuming they are all ``Qubit.Fixed``.
     ///
-    /// Raises a an error if any of the qubits are not fixed.
+    /// Raises an error if any of the qubits are not fixed.
     ///
     /// Note: Unlike most other `get_qubit_indices` methods,
     /// this one returns a `list[int]`, not a `set[int]`.
@@ -1478,7 +1478,7 @@ submit! {
 impl GateDefinition {
     // PyQuil v4 used this constructor signature:
     // `(name: str, matrix: list[list[Expression]] | np.ndarray | np.matrix, parameters: list[Parameter] | None = None)`.
-    // Relative the `quil-rs` constructor, this uses the term `specification` instead of `matrix`,
+    // Relative to the `quil-rs` constructor, this uses the term `specification` instead of `matrix`,
     // makes `parameters` optional, and swaps the order of those two parameters.
     //
     // It's difficult to make a single constructor that is backwards-compatible
@@ -1870,7 +1870,7 @@ pub(crate) enum GateConstructors {
     Full(GateConstructor),
 }
 
-/// A callable that can be used to bind [`Qubits`]s to a [`GateDefinition`],
+/// A callable that can be used to bind [`Qubit`]s to a [`GateDefinition`],
 /// resulting in a new [`Gate`] instance.
 ///
 /// This is returned from [`GateDefinition::get_constructor`] when the definition has no parameters,
@@ -1883,7 +1883,7 @@ pub(crate) struct GateConstructor {
     parameters: Vec<Expression>,
 }
 
-/// A callable that can be used to bind [`Expression`]s to parameters of a [`GateDefinition`],
+/// A callable that can be used to bind [`Expression`]s to parameters of a [`GateDefinition`].
 ///
 /// This is returned from `GateDefinition.get_constructor()` when the definition has parameters.
 /// Call it to get a `GateConstructor` that can be used to bind qubits to the [`Gate`] call.
@@ -2163,7 +2163,7 @@ impl Label {
             // Label(target="name"), Label(target="name", placeholder=False), Label(target="name", placeholder=None)
             (Some(LabelTargetLike::Str(label)), Some(false) | None) => Target::Fixed(label),
 
-            // (The validity of the Target relative the `placeholder` parameter is checked above.)
+            // (The validity of the Target relative to the `placeholder` parameter is checked above.)
             // Label(t), Label(t, placeholder=None), Label(target=t, placeholder=None)
             // Label(t), Label(t, placeholder=False), Label(target=t), Label(target=t, placeholder=False)
             // Label(t, placeholder=True), Label(target=t, placeholder=True)
@@ -2399,7 +2399,7 @@ submit! {
 #[pymethods]
 impl Measurement {
     // Developer Note: the Python argument order is not the same as the Rust argument order,
-    // and that this function requires keywords on the Python side!
+    // and this function requires keywords on the Python side!
     // Make sure `__getnewargs_ex__` is consistent with `__new__`!
 
     /// Create a new `Measurement` instruction.
@@ -2523,7 +2523,7 @@ impl MemoryReference {
     /// you can create a [`Declaration`] instance and add it to your `Program`,
     /// then "index into it" to get [`DeclarationAt`] instances,
     /// which can be used in places that require a `MemoryReference`,
-    /// and has several convenience methods to directly generate specific `Instruction`s
+    /// and have several convenience methods to directly generate specific `Instruction`s
     /// that require a `MemoryReference` as an argument.
     ///
     /// The `declared_size` parameter is deprecated and no longer used.
@@ -3391,7 +3391,7 @@ impl<'a, 'py> FromPyObject<'a, 'py> for FixedQubit {
 /// that represents a variable name used in Quil definitions.
 /// Although many places that need a [`Qubit`] can accept any variant,
 /// some places limit the acceptable variants (typically to exclude [`QubitPlaceholder`]s),
-/// so its necessary to have a separate type for formal arguments.
+/// so it's necessary to have a separate type for formal arguments.
 ///
 /// Since we need the type anyway, we can take advantage of it
 /// to provide one that operates more efficiently within the Python runtime,
@@ -3455,7 +3455,7 @@ impl FormalArgument {
     }
 }
 
-/// A type that should used for in places that accept a [`FormalArgument`].
+/// A type that should be used in places that accept a [`FormalArgument`].
 ///
 /// This generates type stubs as a union of [`FormalArgument`] and [`String`],
 /// making it clear to Python users that either can be used in those contexts.
@@ -4008,7 +4008,7 @@ impl Store {
 ///
 /// See the documentation on `Label.__new__` for why this distinction is sometimes important.
 ///
-/// If you just want to a `Target`, but want to allow strings, `Placeholder`s, and `Label`s,
+/// If you just want a `Target`, but want to allow strings, `Placeholder`s, and `Label`s,
 /// and you don't care to distinguish between how the user passed it, use [`TargetLike`] instead.
 enum LabelTargetLike {
     Str(String),
@@ -4031,7 +4031,7 @@ impl<'a, 'py> FromPyObject<'a, 'py> for LabelTargetLike {
     }
 }
 
-/// Extracts a `Target` from Python a `str`, `TargetPlaceholder`, `Label`, or existing `Target`.
+/// Extracts a `Target` from a Python `str`, `TargetPlaceholder`, `Label`, or existing `Target`.
 ///
 /// Type stubs generated for this type are a union of the types when used as an input parameter
 /// and `Target.TargetPlaceholder | Target.Fixed` when used as a return type.
@@ -4180,7 +4180,7 @@ impl UnresolvedCallArgument {
 #[pymethods]
 impl WaveformDefinition {
     // This is implemented manually (rather than with `pickleable_new!`)
-    // because `parameters` and `entries` aren't fields on the underlying struct;
+    // because `parameters` and `entries` aren't fields on the underlying struct.
     /// Construct a new `WaveformDefinition` from a name, list of parameters, and list of entries.
     ///
     /// See `WaveformDefinition.from_waveform` to construct one directly from a `Waveform` object.
@@ -4457,7 +4457,7 @@ mod macros {
         // so we should aim to keep those options simple and explicit.
         //
         // In other words, the args in square brackets are for the "per-type" expansions,
-        // while the those in parentheses are for the "at-the-end" expansion.
+        // while those in parentheses are for the "at-the-end" expansion.
         // Processing the former is done independently of the list recursion,
         // so each type expands at a depth only one (or a few) levels deeper than the last.
 

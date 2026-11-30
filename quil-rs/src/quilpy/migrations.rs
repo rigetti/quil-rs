@@ -126,7 +126,7 @@ pub(crate) fn aliased_impl<A, B, R>(
 ///
 /// Typically, you'll want to wrap this in [`Option`]
 /// and specify `#[pyo3(signature = (...))]` on the function with default `None`s
-/// in order to continue to accept callers that used keyword-based arguments;
+/// in order to continue to accept callers that used keyword-based arguments.
 /// You should also provide type stub `@overload`s for the different accepted signatures,
 /// marking the old signatures with `@deprecated` in the docstring.
 ///

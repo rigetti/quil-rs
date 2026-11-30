@@ -6,7 +6,7 @@
 //! Doing so is particularly useful in unit tests, where tests that are expected to raise
 //! can use `pytest.raises(QuilError)` to be certain that the error caught came from our code.
 //! Generally, such tests should be as specific as needed to avoid a spurious match,
-//! but general enough to being brittle to changes in the specific error returned.
+//! but general enough to avoid being brittle to changes in the specific error returned.
 //!
 //! In any case, when returning an error from Python-exposed code,
 //! you can directly return a Rust error type that converts into one of these exceptions,
@@ -63,17 +63,17 @@
 //! it must be defined in a module outside of this one,
 //! so it is possible to use the same name for both by using the full path in the macro.
 //!
-//! For error type defined directly in this module, the Rust type name must be unique,
+//! For error types defined directly in this module, the Rust type name must be unique,
 //! and in any case, we can adopt a convention here to make it clear a type is Python-specific.
 //! Consequently, we use the same convention as `PyO3` and prefix the Rust type name with `Py`.
-//! This sometimes leads a "conflict" the in names between those defined within `PyO3`
+//! This sometimes leads to a "conflict" in the names between those defined within `PyO3`
 //! and the names we define here, but that is intentional, as in those cases,
 //! we want to use the error type derived from `QuilError` rather than the standard Python type.
 //!
 //! ## When NOT to Define a New Exception
 //!
 //! As mentioned above, we generally want to return errors that derive from `QuilError`,
-//! as it makes it easier to validate we're our code is the source of an error in unit tests.
+//! as it makes it easier to validate our code is the source of an error in unit tests.
 //! However, there are cases where users reasonably expect a standard Python exception type,
 //! such as `KeyError` or `TypeError`. In an ideal world, we'd define a type that derives
 //! from both our `QuilError` and the standard Python exception type,

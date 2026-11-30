@@ -853,7 +853,7 @@ class DeclarationAt:
     
     # Example
     
-    With use of the warlus operator, you can often write a list of instructions
+    With use of the walrus operator, you can often write a list of instructions
     without needing to explicitly declare `MemoryReference` objects:
     
     ```python
@@ -966,7 +966,7 @@ class DeclarationAt:
         from quil.instructions import Declaration, ScalarType, UnaryLogic
         
         x = Declaration("x", ScalarType.INTEGER, 3)
-        n = x[2].not()
+        n = x[2].not_()
         assert isinstance(n, UnaryLogic)
         assert n.to_quil() == "NOT x[2]"  # x[2] := ~x[2]
         ```
@@ -1312,7 +1312,7 @@ class FormalArgument(Qubit):
     that represents a variable name used in Quil definitions.
     Although many places that need a [`Qubit`] can accept any variant,
     some places limit the acceptable variants (typically to exclude [`QubitPlaceholder`]s),
-    so its necessary to have a separate type for formal arguments.
+    so it's necessary to have a separate type for formal arguments.
     
     Since we need the type anyway, we can take advantage of it
     to provide one that operates more efficiently within the Python runtime,
@@ -1448,7 +1448,7 @@ class Gate(Instruction):
     def controlled(self, control_qubit: Qubit  |  QubitPlaceholder  |  FixedQubit  |  FormalArgument  |  builtins.int  |  builtins.str  |  typing.Sequence[Qubit  |  QubitPlaceholder  |  FixedQubit  |  FormalArgument  |  builtins.int  |  builtins.str]) -> Gate:
         r"""
         Return a copy of the ``Gate`` with the ``CONTROLLED`` modifier added to it
-        using the given control qubit or quibits.
+        using the given control qubit or qubits.
         """
     def dagger(self) -> Gate:
         r"""
@@ -1459,14 +1459,14 @@ class Gate(Instruction):
         Return a copy of the ``Gate`` with the ``FORKED`` modifier added to it.
         
         Raises a ``GateError`` if the number of provided alternate parameters
-        don't equal the number of existing parameters.
+        doesn't equal the number of existing parameters.
         """
     def get_qubit_indices(self) -> builtins.list[builtins.int]:
         r"""
         Return a list of the indices of the qubits this ``Gate`` acts on,
         assuming they are all ``Qubit.Fixed``.
         
-        Raises a an error if any of the qubits are not fixed.
+        Raises an error if any of the qubits are not fixed.
         
         Note: Unlike most other `get_qubit_indices` methods,
         this one returns a `list[int]`, not a `set[int]`.
@@ -1511,7 +1511,7 @@ class Gate(Instruction):
 @typing.final
 class GateConstructor:
     r"""
-    A callable that can be used to bind [`Qubits`]s to a [`GateDefinition`],
+    A callable that can be used to bind [`Qubit`]s to a [`GateDefinition`],
     resulting in a new [`Gate`] instance.
     
     This is returned from [`GateDefinition::get_constructor`] when the definition has no parameters,
@@ -1525,7 +1525,7 @@ class GateConstructor:
 @typing.final
 class GateConstructorPartial:
     r"""
-    A callable that can be used to bind [`Expression`]s to parameters of a [`GateDefinition`],
+    A callable that can be used to bind [`Expression`]s to parameters of a [`GateDefinition`].
     
     This is returned from `GateDefinition.get_constructor()` when the definition has parameters.
     Call it to get a `GateConstructor` that can be used to bind qubits to the [`Gate`] call.
@@ -1743,7 +1743,7 @@ class HaltType(Instruction):
         """
     def __reduce__(self) -> str:
         r"""
-        Returns the name of the singleton instance relative its module.
+        Returns the name of the singleton instance relative to its module.
         
         Enables [`pickling`][] of singleton instances.
         
@@ -1803,7 +1803,7 @@ class Instruction:
     r"""
     Superclass for all [`Instruction`] variants in Python.
     
-    The subclasses of this class are the various Quil instructions types.
+    The subclasses of this class are the various Quil instruction types.
     
     ```python
     >>> from quil.instructions import Instruction, Gate, Qubit
@@ -2339,7 +2339,7 @@ class MemoryReference:
         you can create a [`Declaration`] instance and add it to your `Program`,
         then "index into it" to get [`DeclarationAt`] instances,
         which can be used in places that require a `MemoryReference`,
-        and has several convenience methods to directly generate specific `Instruction`s
+        and have several convenience methods to directly generate specific `Instruction`s
         that require a `MemoryReference` as an argument.
         
         The `declared_size` parameter is deprecated and no longer used.
@@ -2437,7 +2437,7 @@ class NopType(Instruction):
         """
     def __reduce__(self) -> str:
         r"""
-        Returns the name of the singleton instance relative its module.
+        Returns the name of the singleton instance relative to its module.
         
         Enables [`pickling`][] of singleton instances.
         
@@ -2601,7 +2601,7 @@ class PauliTerm:
     @property
     def program(self) -> program.Program:
         r"""
-        Create [`Program`] from the [`PauliTerm`].
+        Create a [`Program`] from the [`PauliTerm`].
         """
     @typing.overload
     def __add__(self, other: _quil.expression.ExpressionDesignator) -> PauliTerm: ...
@@ -2693,7 +2693,7 @@ class PauliTerm:
         term = PauliTerm.from_list([(PauliGate.X, 0), (PauliGate.Y, "q"), ("I", None)], 1.5)
         ```
         
-        Note that to be valid `quil`, the  `coefficient` must be real-valued
+        Note that to be valid `quil`, the `coefficient` must be real-valued
         and only reference real numeric literals or parameters.
         """
     @typing.overload
@@ -2710,7 +2710,7 @@ class PauliTerm:
         Compute the power of this `PauliTerm`.
         
         Note: This method additionally supports `float`, but cannot be typed as such
-        due a limitation within [the Python type system specification][type_spec]
+        due to a limitation within [the Python type system specification][type_spec]
         concerning the [special case for `float` and `complex`][special_case].
         Type checkers like `mypy` and Pyright implement that special case unsoundly
         by treating `float := int | float` and `complex := int | float | complex`,
@@ -2751,7 +2751,7 @@ class PauliTerm:
         
         As with other operations on this type,
         the arguments and coefficient may be rearranged and/or simplified,
-        so logically equivalent results may not be identical one another.
+        so logically equivalent results may not be identical to one another.
         The simplifications and rearrangements are not guaranteed to be stable across versions,
         and may change the observable behavior of a program when executed on a QPU.
         
@@ -2770,7 +2770,7 @@ class PauliTerm:
         # Special Cases for Integer Exponents
         
         When `k` is an even integer, `(-1)^k = 1`, so `a = 1`, `b = 0`, and `T^k = c^k * I`.
-        When `k` is an odd integer,  `(-1)^k = 0`, so `a = 0`, `b = 1`, and `T^k = c^k * P`.
+        When `k` is an odd integer, `(-1)^k = 0`, so `a = 0`, `b = 1`, and `T^k = c^k * P`.
         Thus, we can simplify the result to a single `PauliTerm` when given an integer exponent.
         If the existing term's coefficient is numeric, we simplify the result to its numeric form.
         
@@ -2781,7 +2781,7 @@ class PauliTerm:
         # Large Integer, Complex Numbers, and General Expressions
         
         Large integers, floats, and complex numbers are converted to [`Expression::Number`]s,
-        and `str`s are converted to [`Expression::Variable`]s.
+        and `str`s are converted to [`Expression::Variable`]s,
         and general [`Expression`]s are used directly.
         
         General [`Expression`]s are supported via the above substitutions, processed symbolically.
@@ -2791,9 +2791,8 @@ class PauliTerm:
         as with the numeric case, the exact [`Expression`]s produced may be simplified
         when the existing term's coefficient is numeric.
         
-        For non-integer exponents, we
-        
-        evaluated via the principal branch
+        For non-integer exponents, `(-1)^k` is
+        evaluated via the principal branch,
         which in general results in complex coefficients,
         and hence the two-term `PauliSum` result.
         
@@ -3682,7 +3681,7 @@ class WaitType(Instruction):
         """
     def __reduce__(self) -> str:
         r"""
-        Returns the name of the singleton instance relative its module.
+        Returns the name of the singleton instance relative to its module.
         
         Enables [`pickling`][] of singleton instances.
         

@@ -199,7 +199,7 @@ impl<T: PyStubType> PyStubType for GetItemValue<T> {
 pyo3_stub_gen::impl_stub_type!(GetItemIndex<'_> = isize | PySlice);
 
 /// Resolve a (possibly negative) Python index against a sequence of length `len`,
-/// following the usual Python convention negative indices count from the end.
+/// following the usual Python convention that negative indices count from the end.
 fn resolve_index(mut index: isize, len: usize) -> PyResult<usize> {
     if index < 0 {
         index = index
