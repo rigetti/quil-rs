@@ -1,7 +1,5 @@
 //! Helper macros for deprecating items in a crate.
 
-use pyo3::prelude::*;
-
 /// Raise a deprecation warning.
 ///
 /// This expands into [pyo3::PyErr::warn], which may return a [pyo3::PyErr],
@@ -314,24 +312,6 @@ pub(crate) const fn _deprecated_param_cstr(s: &str) -> &core::ffi::CStr {
     }
 }
 
-#[doc(hidden)]
-/// Private helper that returns an old parameter and issues a warning if the old parameter is used;
-/// otherwise, returns the new parameter as given.
-pub(crate) fn _deprecated_or_new<'py, T, U>(
-    py: Python<'py>,
-    new: T,
-    old: Option<U>,
-    convert_old: impl FnOnce(U) -> PyResult<T>,
-    message: &core::ffi::CStr,
-) -> PyResult<T> {
-    if let Some(old) = old {
-        py_deprecated!(py, message)?;
-        Ok(convert_old(old)?)
-    } else {
-        Ok(new)
-    }
-}
-
 pub(crate) use deprecated_or_new;
 pub(crate) use deprecated_param;
 pub(crate) use deprecated_param_cstr;
@@ -339,8 +319,8 @@ pub(crate) use py_deprecated;
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use pyo3::exceptions::{PyDeprecationWarning, PyValueError};
+    use pyo3::exceptions::PyDeprecationWarning;
+    use pyo3::prelude::*;
 
     /// Run `f` with the Python `warnings` filter set to `action` (e.g. `"always"` or `"error"`),
     /// recording any warnings raised, then restore the previous filter state.
@@ -423,62 +403,6 @@ mod tests {
             let (result, ..) = with_recorded_warnings(py, "error", || py_deprecated!(py, c"oh no"));
             let err = result.unwrap_err();
             assert!(err.is_instance_of::<PyDeprecationWarning>(py));
-        });
-    }
-
-    #[test]
-    fn deprecated_or_new_returns_new_without_warning_when_old_is_absent() {
-        Python::initialize();
-        Python::attach(|py| {
-            let (result, count, _) = with_recorded_warnings(py, "always", || {
-                _deprecated_or_new(py, 5u32, None::<u32>, Ok, c"unused")
-            });
-            assert_eq!(result.unwrap(), 5);
-            assert_eq!(count, 0);
-        });
-    }
-
-    #[test]
-    fn deprecated_or_new_converts_old_and_warns_when_old_is_given() {
-        Python::initialize();
-        Python::attach(|py| {
-            let (result, count, message) = with_recorded_warnings(py, "always", || {
-                _deprecated_or_new(py, 0u32, Some(7u32), Ok, c"use `new` instead")
-            });
-            assert_eq!(result.unwrap(), 7);
-            assert_eq!(count, 1);
-            assert_eq!(message, "use `new` instead");
-        });
-    }
-
-    #[test]
-    fn deprecated_or_new_propagates_conversion_errors() {
-        Python::initialize();
-        Python::attach(|py| {
-            let (result, ..) = with_recorded_warnings(py, "always", || {
-                _deprecated_or_new(
-                    py,
-                    0u32,
-                    Some(7u32),
-                    |_| Err(PyValueError::new_err("bad old value")),
-                    c"use `new` instead",
-                )
-            });
-            let err = result.unwrap_err();
-            assert!(err.to_string().contains("bad old value"));
-        });
-    }
-
-    #[test]
-    fn deprecated_or_new_propagates_warning_as_error_under_error_filter() {
-        Python::initialize();
-        Python::attach(|py| {
-            let (result, ..) = with_recorded_warnings(py, "error", || {
-                _deprecated_or_new(py, 0u32, Some(7u32), Ok, c"use `new` instead")
-            });
-            assert!(result
-                .unwrap_err()
-                .is_instance_of::<PyDeprecationWarning>(py));
         });
     }
 }
