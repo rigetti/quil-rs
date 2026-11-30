@@ -47,7 +47,7 @@
                                 <a class="function" href="#Arithmetic.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Arithmetic.destination">destination</a>
+                                <a class="variable" href="#Arithmetic.operator">operator</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Arithmetic.right">right</a>
@@ -59,7 +59,7 @@
                                 <a class="variable" href="#Arithmetic.source">source</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Arithmetic.operator">operator</a>
+                                <a class="variable" href="#Arithmetic.destination">destination</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Arithmetic.left">left</a>
@@ -161,6 +161,12 @@
                                 <a class="function" href="#BinaryLogic.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
+                                <a class="variable" href="#BinaryLogic.right">right</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#BinaryLogic.left">left</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#BinaryLogic.source">source</a>
                         </li>
                         <li>
@@ -168,12 +174,6 @@
                         </li>
                         <li>
                                 <a class="variable" href="#BinaryLogic.destination">destination</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#BinaryLogic.left">left</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#BinaryLogic.right">right</a>
                         </li>
                 </ul>
 
@@ -254,22 +254,22 @@
                                 <a class="variable" href="#CalibrationDefinition.modifiers">modifiers</a>
                         </li>
                         <li>
+                                <a class="variable" href="#CalibrationDefinition.qubits">qubits</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#CalibrationDefinition.instrs">instrs</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#CalibrationDefinition.name">name</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#CalibrationDefinition.identifier">identifier</a>
                         </li>
                         <li>
                                 <a class="variable" href="#CalibrationDefinition.instructions">instructions</a>
                         </li>
                         <li>
-                                <a class="variable" href="#CalibrationDefinition.parameters">parameters</a>
+                                <a class="variable" href="#CalibrationDefinition.identifier">identifier</a>
                         </li>
                         <li>
-                                <a class="variable" href="#CalibrationDefinition.qubits">qubits</a>
+                                <a class="variable" href="#CalibrationDefinition.name">name</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#CalibrationDefinition.parameters">parameters</a>
                         </li>
                 </ul>
 
@@ -284,16 +284,16 @@
                                 <a class="function" href="#CalibrationIdentifier.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
-                                <a class="variable" href="#CalibrationIdentifier.name">name</a>
+                                <a class="variable" href="#CalibrationIdentifier.qubits">qubits</a>
                         </li>
                         <li>
                                 <a class="variable" href="#CalibrationIdentifier.modifiers">modifiers</a>
                         </li>
                         <li>
-                                <a class="variable" href="#CalibrationIdentifier.parameters">parameters</a>
+                                <a class="variable" href="#CalibrationIdentifier.name">name</a>
                         </li>
                         <li>
-                                <a class="variable" href="#CalibrationIdentifier.qubits">qubits</a>
+                                <a class="variable" href="#CalibrationIdentifier.parameters">parameters</a>
                         </li>
                 </ul>
 
@@ -377,19 +377,19 @@
                                 <a class="function" href="#Capture.is_quil_t">is_quil_t</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Capture.frame">frame</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Capture.waveform">waveform</a>
-                        </li>
-                        <li>
                                 <a class="variable" href="#Capture.memory_reference">memory_reference</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Capture.nonblocking">nonblocking</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Capture.blocking">blocking</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Capture.nonblocking">nonblocking</a>
+                                <a class="variable" href="#Capture.frame">frame</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Capture.waveform">waveform</a>
                         </li>
                 </ul>
 
@@ -413,13 +413,13 @@
                                 <a class="variable" href="#CircuitDefinition.qubit_variables">qubit_variables</a>
                         </li>
                         <li>
+                                <a class="variable" href="#CircuitDefinition.instructions">instructions</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#CircuitDefinition.parameters">parameters</a>
                         </li>
                         <li>
                                 <a class="variable" href="#CircuitDefinition.name">name</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#CircuitDefinition.instructions">instructions</a>
                         </li>
                 </ul>
 
@@ -440,25 +440,25 @@
                                 <a class="function" href="#Comparison.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
+                                <a class="variable" href="#Comparison.target">target</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#Comparison.destination">destination</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Comparison.rhs">rhs</a>
+                                <a class="variable" href="#Comparison.op">op</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Comparison.operator">operator</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Comparison.lhs">lhs</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Comparison.target">target</a>
-                        </li>
-                        <li>
                                 <a class="variable" href="#Comparison.right">right</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Comparison.op">op</a>
+                                <a class="variable" href="#Comparison.lhs">lhs</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Comparison.rhs">rhs</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Comparison.left">left</a>
@@ -539,16 +539,16 @@
                                 <a class="function" href="#Convert.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Convert.destination">destination</a>
+                                <a class="variable" href="#Convert.right">right</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Convert.source">source</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Convert.left">left</a>
+                                <a class="variable" href="#Convert.destination">destination</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Convert.right">right</a>
+                                <a class="variable" href="#Convert.left">left</a>
                         </li>
                 </ul>
 
@@ -575,13 +575,10 @@
                                 <a class="function" href="#Declaration.out">out</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Declaration.name">name</a>
+                                <a class="variable" href="#Declaration.size">size</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Declaration.sharing">sharing</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Declaration.memory_type">memory_type</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Declaration.memory_size">memory_size</a>
@@ -590,7 +587,10 @@
                                 <a class="variable" href="#Declaration.shared_region">shared_region</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Declaration.size">size</a>
+                                <a class="variable" href="#Declaration.name">name</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Declaration.memory_type">memory_type</a>
                         </li>
                 </ul>
 
@@ -662,10 +662,10 @@
                     <a class="class" href="#DefGateSequence">DefGateSequence</a>
                             <ul class="memberlist">
                         <li>
-                                <a class="variable" href="#DefGateSequence.gates">gates</a>
+                                <a class="variable" href="#DefGateSequence.qubits">qubits</a>
                         </li>
                         <li>
-                                <a class="variable" href="#DefGateSequence.qubits">qubits</a>
+                                <a class="variable" href="#DefGateSequence.gates">gates</a>
                         </li>
                 </ul>
 
@@ -698,16 +698,16 @@
                                 <a class="function" href="#Delay.is_quil_t">is_quil_t</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Delay.duration">duration</a>
-                        </li>
-                        <li>
                                 <a class="variable" href="#Delay.qubits">qubits</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Delay.frame_names">frame_names</a>
+                                <a class="variable" href="#Delay.duration">duration</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Delay.frames">frames</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Delay.frame_names">frame_names</a>
                         </li>
                 </ul>
 
@@ -755,10 +755,10 @@
                                 <a class="variable" href="#ExternParameter.name">name</a>
                         </li>
                         <li>
-                                <a class="variable" href="#ExternParameter.mutable">mutable</a>
+                                <a class="variable" href="#ExternParameter.data_type">data_type</a>
                         </li>
                         <li>
-                                <a class="variable" href="#ExternParameter.data_type">data_type</a>
+                                <a class="variable" href="#ExternParameter.mutable">mutable</a>
                         </li>
                 </ul>
 
@@ -803,10 +803,10 @@
                                 <a class="function" href="#ExternSignature.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
-                                <a class="variable" href="#ExternSignature.parameters">parameters</a>
+                                <a class="variable" href="#ExternSignature.return_type">return_type</a>
                         </li>
                         <li>
-                                <a class="variable" href="#ExternSignature.return_type">return_type</a>
+                                <a class="variable" href="#ExternSignature.parameters">parameters</a>
                         </li>
                 </ul>
 
@@ -935,16 +935,16 @@
                                 <a class="function" href="#Gate.is_quil_t">is_quil_t</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Gate.name">name</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Gate.params">params</a>
+                                <a class="variable" href="#Gate.qubits">qubits</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Gate.modifiers">modifiers</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Gate.qubits">qubits</a>
+                                <a class="variable" href="#Gate.params">params</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Gate.name">name</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Gate.parameters">parameters</a>
@@ -986,25 +986,25 @@
                                 <a class="function" href="#GateDefinition.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
+                                <a class="variable" href="#GateDefinition.signature">signature</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#GateDefinition.matrix">matrix</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#GateDefinition.permutation">permutation</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#GateDefinition.name">name</a>
                         </li>
                         <li>
                                 <a class="variable" href="#GateDefinition.specification">specification</a>
                         </li>
                         <li>
-                                <a class="variable" href="#GateDefinition.signature">signature</a>
+                                <a class="variable" href="#GateDefinition.body">body</a>
                         </li>
                         <li>
                                 <a class="variable" href="#GateDefinition.parameters">parameters</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#GateDefinition.permutation">permutation</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#GateDefinition.matrix">matrix</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#GateDefinition.body">body</a>
                         </li>
                         <li>
                                 <a class="variable" href="#GateDefinition.arguments">arguments</a>
@@ -1046,16 +1046,16 @@
                     <a class="class" href="#GateSignature">GateSignature</a>
                             <ul class="memberlist">
                         <li>
-                                <a class="variable" href="#GateSignature.qubit_parameters">qubit_parameters</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#GateSignature.gate_type">gate_type</a>
-                        </li>
-                        <li>
                                 <a class="variable" href="#GateSignature.gate_parameters">gate_parameters</a>
                         </li>
                         <li>
                                 <a class="variable" href="#GateSignature.name">name</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#GateSignature.qubit_parameters">qubit_parameters</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#GateSignature.gate_type">gate_type</a>
                         </li>
                 </ul>
 
@@ -1247,10 +1247,10 @@
                                 <a class="function" href="#JumpWhen.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
-                                <a class="variable" href="#JumpWhen.target">target</a>
+                                <a class="variable" href="#JumpWhen.condition">condition</a>
                         </li>
                         <li>
-                                <a class="variable" href="#JumpWhen.condition">condition</a>
+                                <a class="variable" href="#JumpWhen.target">target</a>
                         </li>
                 </ul>
 
@@ -1271,13 +1271,13 @@
                                 <a class="function" href="#Label.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
+                                <a class="variable" href="#Label.label">label</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#Label.name">name</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Label.target">target</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Label.label">label</a>
                         </li>
                 </ul>
 
@@ -1301,22 +1301,22 @@
                                 <a class="function" href="#Load.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Load.left">left</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Load.right">right</a>
-                        </li>
-                        <li>
                                 <a class="variable" href="#Load.destination">destination</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Load.offset">offset</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Load.target">target</a>
                         </li>
                         <li>
+                                <a class="variable" href="#Load.right">right</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#Load.source">source</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Load.left">left</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Load.offset">offset</a>
                         </li>
                 </ul>
 
@@ -1340,25 +1340,25 @@
                                 <a class="function" href="#MeasureCalibrationDefinition.is_quil_t">is_quil_t</a>
                         </li>
                         <li>
-                                <a class="variable" href="#MeasureCalibrationDefinition.name">name</a>
+                                <a class="variable" href="#MeasureCalibrationDefinition.identifier">identifier</a>
                         </li>
                         <li>
                                 <a class="variable" href="#MeasureCalibrationDefinition.instructions">instructions</a>
                         </li>
                         <li>
+                                <a class="variable" href="#MeasureCalibrationDefinition.name">name</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#MeasureCalibrationDefinition.qubit">qubit</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#MeasureCalibrationDefinition.instrs">instrs</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#MeasureCalibrationDefinition.identifier">identifier</a>
                         </li>
                         <li>
                                 <a class="variable" href="#MeasureCalibrationDefinition.target">target</a>
                         </li>
                         <li>
                                 <a class="variable" href="#MeasureCalibrationDefinition.memory_reference">memory_reference</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#MeasureCalibrationDefinition.instrs">instrs</a>
                         </li>
                 </ul>
 
@@ -1373,10 +1373,10 @@
                                 <a class="function" href="#MeasureCalibrationIdentifier.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
-                                <a class="variable" href="#MeasureCalibrationIdentifier.qubit">qubit</a>
+                                <a class="variable" href="#MeasureCalibrationIdentifier.name">name</a>
                         </li>
                         <li>
-                                <a class="variable" href="#MeasureCalibrationIdentifier.name">name</a>
+                                <a class="variable" href="#MeasureCalibrationIdentifier.qubit">qubit</a>
                         </li>
                         <li>
                                 <a class="variable" href="#MeasureCalibrationIdentifier.target">target</a>
@@ -1406,13 +1406,13 @@
                                 <a class="variable" href="#Measurement.name">name</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Measurement.qubit">qubit</a>
+                                <a class="variable" href="#Measurement.target">target</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Measurement.classical_reg">classical_reg</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Measurement.target">target</a>
+                                <a class="variable" href="#Measurement.qubit">qubit</a>
                         </li>
                 </ul>
 
@@ -1433,16 +1433,16 @@
                                 <a class="function" href="#MemoryReference.parse">parse</a>
                         </li>
                         <li>
-                                <a class="variable" href="#MemoryReference.index">index</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#MemoryReference.declared_size">declared_size</a>
-                        </li>
-                        <li>
                                 <a class="variable" href="#MemoryReference.offset">offset</a>
                         </li>
                         <li>
                                 <a class="variable" href="#MemoryReference.name">name</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#MemoryReference.index">index</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#MemoryReference.declared_size">declared_size</a>
                         </li>
                 </ul>
 
@@ -1466,16 +1466,16 @@
                                 <a class="function" href="#Move.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Move.left">left</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Move.destination">destination</a>
+                                <a class="variable" href="#Move.right">right</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Move.source">source</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Move.right">right</a>
+                                <a class="variable" href="#Move.destination">destination</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Move.left">left</a>
                         </li>
                 </ul>
 
@@ -1607,16 +1607,16 @@
                                 <a class="function" href="#PauliTerm.is_identity">is_identity</a>
                         </li>
                         <li>
-                                <a class="variable" href="#PauliTerm.program">program</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#PauliTerm.expression">expression</a>
+                                <a class="variable" href="#PauliTerm.arguments">arguments</a>
                         </li>
                         <li>
                                 <a class="variable" href="#PauliTerm.coefficient">coefficient</a>
                         </li>
                         <li>
-                                <a class="variable" href="#PauliTerm.arguments">arguments</a>
+                                <a class="variable" href="#PauliTerm.program">program</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#PauliTerm.expression">expression</a>
                         </li>
                 </ul>
 
@@ -1637,19 +1637,19 @@
                                 <a class="function" href="#Pragma.is_quil_t">is_quil_t</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Pragma.command">command</a>
+                                <a class="variable" href="#Pragma.name">name</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Pragma.name">name</a>
+                                <a class="variable" href="#Pragma.data">data</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Pragma.command">command</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Pragma.arguments">arguments</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Pragma.freeform_string">freeform_string</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Pragma.data">data</a>
                         </li>
                 </ul>
 
@@ -1697,16 +1697,16 @@
                                 <a class="function" href="#Pulse.is_quil_t">is_quil_t</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Pulse.blocking">blocking</a>
-                        </li>
-                        <li>
                                 <a class="variable" href="#Pulse.frame">frame</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Pulse.nonblocking">nonblocking</a>
+                                <a class="variable" href="#Pulse.waveform">waveform</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Pulse.waveform">waveform</a>
+                                <a class="variable" href="#Pulse.blocking">blocking</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Pulse.nonblocking">nonblocking</a>
                         </li>
                 </ul>
 
@@ -1757,22 +1757,22 @@
                                 <a class="function" href="#RawCapture.is_quil_t">is_quil_t</a>
                         </li>
                         <li>
-                                <a class="variable" href="#RawCapture.memory_region">memory_region</a>
+                                <a class="variable" href="#RawCapture.nonblocking">nonblocking</a>
                         </li>
                         <li>
                                 <a class="variable" href="#RawCapture.blocking">blocking</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#RawCapture.memory_region">memory_region</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#RawCapture.frame">frame</a>
                         </li>
                         <li>
                                 <a class="variable" href="#RawCapture.duration">duration</a>
                         </li>
                         <li>
                                 <a class="variable" href="#RawCapture.memory_reference">memory_reference</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#RawCapture.frame">frame</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#RawCapture.nonblocking">nonblocking</a>
                         </li>
                 </ul>
 
@@ -1847,10 +1847,10 @@
                                 <a class="variable" href="#SetFrequency.frame">frame</a>
                         </li>
                         <li>
-                                <a class="variable" href="#SetFrequency.frequency">frequency</a>
+                                <a class="variable" href="#SetFrequency.freq">freq</a>
                         </li>
                         <li>
-                                <a class="variable" href="#SetFrequency.freq">freq</a>
+                                <a class="variable" href="#SetFrequency.frequency">frequency</a>
                         </li>
                 </ul>
 
@@ -1940,10 +1940,10 @@
                                 <a class="function" href="#ShiftFrequency.is_quil_t">is_quil_t</a>
                         </li>
                         <li>
-                                <a class="variable" href="#ShiftFrequency.frame">frame</a>
+                                <a class="variable" href="#ShiftFrequency.frequency">frequency</a>
                         </li>
                         <li>
-                                <a class="variable" href="#ShiftFrequency.frequency">frequency</a>
+                                <a class="variable" href="#ShiftFrequency.frame">frame</a>
                         </li>
                         <li>
                                 <a class="variable" href="#ShiftFrequency.freq">freq</a>
@@ -1994,22 +1994,22 @@
                                 <a class="function" href="#Store.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Store.target">target</a>
+                                <a class="variable" href="#Store.offset">offset</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Store.destination">destination</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Store.source">source</a>
+                                <a class="variable" href="#Store.target">target</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Store.left">left</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Store.right">right</a>
+                                <a class="variable" href="#Store.source">source</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Store.offset">offset</a>
+                                <a class="variable" href="#Store.right">right</a>
                         </li>
                 </ul>
 
@@ -2033,13 +2033,13 @@
                                 <a class="function" href="#SwapPhases.is_quil_t">is_quil_t</a>
                         </li>
                         <li>
-                                <a class="variable" href="#SwapPhases.frame_1">frame_1</a>
+                                <a class="variable" href="#SwapPhases.frameB">frameB</a>
                         </li>
                         <li>
                                 <a class="variable" href="#SwapPhases.frameA">frameA</a>
                         </li>
                         <li>
-                                <a class="variable" href="#SwapPhases.frameB">frameB</a>
+                                <a class="variable" href="#SwapPhases.frame_1">frame_1</a>
                         </li>
                         <li>
                                 <a class="variable" href="#SwapPhases.frame_2">frame_2</a>
@@ -2102,9 +2102,6 @@
                                 <a class="function" href="#UnaryLogic.to_quil_or_debug">to_quil_or_debug</a>
                         </li>
                         <li>
-                                <a class="variable" href="#UnaryLogic.target">target</a>
-                        </li>
-                        <li>
                                 <a class="variable" href="#UnaryLogic.op">op</a>
                         </li>
                         <li>
@@ -2112,6 +2109,9 @@
                         </li>
                         <li>
                                 <a class="variable" href="#UnaryLogic.operator">operator</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#UnaryLogic.target">target</a>
                         </li>
                 </ul>
 
@@ -2177,10 +2177,10 @@
                     <a class="class" href="#Waveform">Waveform</a>
                             <ul class="memberlist">
                         <li>
-                                <a class="variable" href="#Waveform.parameters">parameters</a>
+                                <a class="variable" href="#Waveform.matrix">matrix</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Waveform.matrix">matrix</a>
+                                <a class="variable" href="#Waveform.parameters">parameters</a>
                         </li>
                 </ul>
 
@@ -2204,13 +2204,13 @@
                                 <a class="function" href="#WaveformDefinition.is_quil_t">is_quil_t</a>
                         </li>
                         <li>
-                                <a class="variable" href="#WaveformDefinition.definition">definition</a>
-                        </li>
-                        <li>
                                 <a class="variable" href="#WaveformDefinition.entries">entries</a>
                         </li>
                         <li>
                                 <a class="variable" href="#WaveformDefinition.name">name</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#WaveformDefinition.definition">definition</a>
                         </li>
                 </ul>
 
@@ -2228,10 +2228,10 @@
                                 <a class="function" href="#WaveformInvocation.out">out</a>
                         </li>
                         <li>
-                                <a class="variable" href="#WaveformInvocation.name">name</a>
+                                <a class="variable" href="#WaveformInvocation.parameters">parameters</a>
                         </li>
                         <li>
-                                <a class="variable" href="#WaveformInvocation.parameters">parameters</a>
+                                <a class="variable" href="#WaveformInvocation.name">name</a>
                         </li>
                 </ul>
 
@@ -2443,13 +2443,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Arithmetic.destination" class="classattr">
+                            <div id="Arithmetic.operator" class="classattr">
                                 <div class="attr variable">
-            <span class="name">destination</span>
+            <span class="name">operator</span>
 
         
     </div>
-    <a class="headerlink" href="#Arithmetic.destination"></a>
+    <a class="headerlink" href="#Arithmetic.operator"></a>
     
     
 
@@ -2489,13 +2489,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="Arithmetic.operator" class="classattr">
+                            <div id="Arithmetic.destination" class="classattr">
                                 <div class="attr variable">
-            <span class="name">operator</span>
+            <span class="name">destination</span>
 
         
     </div>
-    <a class="headerlink" href="#Arithmetic.operator"></a>
+    <a class="headerlink" href="#Arithmetic.destination"></a>
     
     
 
@@ -2905,6 +2905,28 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
+                            <div id="BinaryLogic.right" class="classattr">
+                                <div class="attr variable">
+            <span class="name">right</span>
+
+        
+    </div>
+    <a class="headerlink" href="#BinaryLogic.right"></a>
+    
+    
+
+                            </div>
+                            <div id="BinaryLogic.left" class="classattr">
+                                <div class="attr variable">
+            <span class="name">left</span>
+
+        
+    </div>
+    <a class="headerlink" href="#BinaryLogic.left"></a>
+    
+    
+
+                            </div>
                             <div id="BinaryLogic.source" class="classattr">
                                 <div class="attr variable">
             <span class="name">source</span>
@@ -2934,28 +2956,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#BinaryLogic.destination"></a>
-    
-    
-
-                            </div>
-                            <div id="BinaryLogic.left" class="classattr">
-                                <div class="attr variable">
-            <span class="name">left</span>
-
-        
-    </div>
-    <a class="headerlink" href="#BinaryLogic.left"></a>
-    
-    
-
-                            </div>
-                            <div id="BinaryLogic.right" class="classattr">
-                                <div class="attr variable">
-            <span class="name">right</span>
-
-        
-    </div>
-    <a class="headerlink" href="#BinaryLogic.right"></a>
     
     
 
@@ -3288,6 +3288,19 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
+                            <div id="CalibrationDefinition.qubits" class="classattr">
+                                <div class="attr variable">
+            <span class="name">qubits</span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationDefinition.qubits"></a>
+    
+            <div class="docstring"><p>The list of [<code><a href="#Qubit">Qubit</a></code>]s that this calibration definition is for.</p>
+</div>
+
+
+                            </div>
                             <div id="CalibrationDefinition.instrs" class="classattr">
                                 <div class="attr variable">
             <span class="name">instrs</span>
@@ -3295,6 +3308,28 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#CalibrationDefinition.instrs"></a>
+    
+    
+
+                            </div>
+                            <div id="CalibrationDefinition.instructions" class="classattr">
+                                <div class="attr variable">
+            <span class="name">instructions</span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationDefinition.instructions"></a>
+    
+    
+
+                            </div>
+                            <div id="CalibrationDefinition.identifier" class="classattr">
+                                <div class="attr variable">
+            <span class="name">identifier</span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationDefinition.identifier"></a>
     
     
 
@@ -3312,28 +3347,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="CalibrationDefinition.identifier" class="classattr">
-                                <div class="attr variable">
-            <span class="name">identifier</span>
-
-        
-    </div>
-    <a class="headerlink" href="#CalibrationDefinition.identifier"></a>
-    
-    
-
-                            </div>
-                            <div id="CalibrationDefinition.instructions" class="classattr">
-                                <div class="attr variable">
-            <span class="name">instructions</span>
-
-        
-    </div>
-    <a class="headerlink" href="#CalibrationDefinition.instructions"></a>
-    
-    
-
-                            </div>
                             <div id="CalibrationDefinition.parameters" class="classattr">
                                 <div class="attr variable">
             <span class="name">parameters</span>
@@ -3343,19 +3356,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     <a class="headerlink" href="#CalibrationDefinition.parameters"></a>
     
             <div class="docstring"><p>The list of parameters that this calibration definition is for.</p>
-</div>
-
-
-                            </div>
-                            <div id="CalibrationDefinition.qubits" class="classattr">
-                                <div class="attr variable">
-            <span class="name">qubits</span>
-
-        
-    </div>
-    <a class="headerlink" href="#CalibrationDefinition.qubits"></a>
-    
-            <div class="docstring"><p>The list of [<code><a href="#Qubit">Qubit</a></code>]s that this calibration definition is for.</p>
 </div>
 
 
@@ -3414,15 +3414,15 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="CalibrationIdentifier.name" class="classattr">
+                            <div id="CalibrationIdentifier.qubits" class="classattr">
                                 <div class="attr variable">
-            <span class="name">name</span>
+            <span class="name">qubits</span>
 
         
     </div>
-    <a class="headerlink" href="#CalibrationIdentifier.name"></a>
+    <a class="headerlink" href="#CalibrationIdentifier.qubits"></a>
     
-            <div class="docstring"><p>The name of the gate</p>
+            <div class="docstring"><p>The qubits on which the gate is applied</p>
 </div>
 
 
@@ -3440,6 +3440,19 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
+                            <div id="CalibrationIdentifier.name" class="classattr">
+                                <div class="attr variable">
+            <span class="name">name</span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationIdentifier.name"></a>
+    
+            <div class="docstring"><p>The name of the gate</p>
+</div>
+
+
+                            </div>
                             <div id="CalibrationIdentifier.parameters" class="classattr">
                                 <div class="attr variable">
             <span class="name">parameters</span>
@@ -3449,19 +3462,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     <a class="headerlink" href="#CalibrationIdentifier.parameters"></a>
     
             <div class="docstring"><p>The parameters of the gate - these are the variables in the calibration definition</p>
-</div>
-
-
-                            </div>
-                            <div id="CalibrationIdentifier.qubits" class="classattr">
-                                <div class="attr variable">
-            <span class="name">qubits</span>
-
-        
-    </div>
-    <a class="headerlink" href="#CalibrationIdentifier.qubits"></a>
-    
-            <div class="docstring"><p>The qubits on which the gate is applied</p>
 </div>
 
 
@@ -3851,6 +3851,39 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
+                            <div id="Capture.memory_reference" class="classattr">
+                                <div class="attr variable">
+            <span class="name">memory_reference</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Capture.memory_reference"></a>
+    
+    
+
+                            </div>
+                            <div id="Capture.nonblocking" class="classattr">
+                                <div class="attr variable">
+            <span class="name">nonblocking</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Capture.nonblocking"></a>
+    
+    
+
+                            </div>
+                            <div id="Capture.blocking" class="classattr">
+                                <div class="attr variable">
+            <span class="name">blocking</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Capture.blocking"></a>
+    
+    
+
+                            </div>
                             <div id="Capture.frame" class="classattr">
                                 <div class="attr variable">
             <span class="name">frame</span>
@@ -3869,39 +3902,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#Capture.waveform"></a>
-    
-    
-
-                            </div>
-                            <div id="Capture.memory_reference" class="classattr">
-                                <div class="attr variable">
-            <span class="name">memory_reference</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Capture.memory_reference"></a>
-    
-    
-
-                            </div>
-                            <div id="Capture.blocking" class="classattr">
-                                <div class="attr variable">
-            <span class="name">blocking</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Capture.blocking"></a>
-    
-    
-
-                            </div>
-                            <div id="Capture.nonblocking" class="classattr">
-                                <div class="attr variable">
-            <span class="name">nonblocking</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Capture.nonblocking"></a>
     
     
 
@@ -4004,6 +4004,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
+                            <div id="CircuitDefinition.instructions" class="classattr">
+                                <div class="attr variable">
+            <span class="name">instructions</span>
+
+        
+    </div>
+    <a class="headerlink" href="#CircuitDefinition.instructions"></a>
+    
+    
+
+                            </div>
                             <div id="CircuitDefinition.parameters" class="classattr">
                                 <div class="attr variable">
             <span class="name">parameters</span>
@@ -4022,17 +4033,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#CircuitDefinition.name"></a>
-    
-    
-
-                            </div>
-                            <div id="CircuitDefinition.instructions" class="classattr">
-                                <div class="attr variable">
-            <span class="name">instructions</span>
-
-        
-    </div>
-    <a class="headerlink" href="#CircuitDefinition.instructions"></a>
     
     
 
@@ -4124,6 +4124,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
+                            <div id="Comparison.target" class="classattr">
+                                <div class="attr variable">
+            <span class="name">target</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Comparison.target"></a>
+    
+    
+
+                            </div>
                             <div id="Comparison.destination" class="classattr">
                                 <div class="attr variable">
             <span class="name">destination</span>
@@ -4135,13 +4146,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="Comparison.rhs" class="classattr">
+                            <div id="Comparison.op" class="classattr">
                                 <div class="attr variable">
-            <span class="name">rhs</span>
+            <span class="name">op</span>
 
         
     </div>
-    <a class="headerlink" href="#Comparison.rhs"></a>
+    <a class="headerlink" href="#Comparison.op"></a>
     
     
 
@@ -4157,28 +4168,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="Comparison.lhs" class="classattr">
-                                <div class="attr variable">
-            <span class="name">lhs</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Comparison.lhs"></a>
-    
-    
-
-                            </div>
-                            <div id="Comparison.target" class="classattr">
-                                <div class="attr variable">
-            <span class="name">target</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Comparison.target"></a>
-    
-    
-
-                            </div>
                             <div id="Comparison.right" class="classattr">
                                 <div class="attr variable">
             <span class="name">right</span>
@@ -4190,13 +4179,24 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="Comparison.op" class="classattr">
+                            <div id="Comparison.lhs" class="classattr">
                                 <div class="attr variable">
-            <span class="name">op</span>
+            <span class="name">lhs</span>
 
         
     </div>
-    <a class="headerlink" href="#Comparison.op"></a>
+    <a class="headerlink" href="#Comparison.lhs"></a>
+    
+    
+
+                            </div>
+                            <div id="Comparison.rhs" class="classattr">
+                                <div class="attr variable">
+            <span class="name">rhs</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Comparison.rhs"></a>
     
     
 
@@ -4523,13 +4523,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Convert.destination" class="classattr">
+                            <div id="Convert.right" class="classattr">
                                 <div class="attr variable">
-            <span class="name">destination</span>
+            <span class="name">right</span>
 
         
     </div>
-    <a class="headerlink" href="#Convert.destination"></a>
+    <a class="headerlink" href="#Convert.right"></a>
     
     
 
@@ -4545,6 +4545,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
+                            <div id="Convert.destination" class="classattr">
+                                <div class="attr variable">
+            <span class="name">destination</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Convert.destination"></a>
+    
+    
+
+                            </div>
                             <div id="Convert.left" class="classattr">
                                 <div class="attr variable">
             <span class="name">left</span>
@@ -4552,17 +4563,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#Convert.left"></a>
-    
-    
-
-                            </div>
-                            <div id="Convert.right" class="classattr">
-                                <div class="attr variable">
-            <span class="name">right</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Convert.right"></a>
     
     
 
@@ -4684,13 +4684,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Declaration.name" class="classattr">
+                            <div id="Declaration.size" class="classattr">
                                 <div class="attr variable">
-            <span class="name">name</span>
+            <span class="name">size</span>
 
         
     </div>
-    <a class="headerlink" href="#Declaration.name"></a>
+    <a class="headerlink" href="#Declaration.size"></a>
     
     
 
@@ -4704,19 +4704,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     <a class="headerlink" href="#Declaration.sharing"></a>
     
     
-
-                            </div>
-                            <div id="Declaration.memory_type" class="classattr">
-                                <div class="attr variable">
-            <span class="name">memory_type</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Declaration.memory_type"></a>
-    
-            <div class="docstring"><p>Get a string representation of the type of memory being declared.</p>
-</div>
-
 
                             </div>
                             <div id="Declaration.memory_size" class="classattr">
@@ -4745,15 +4732,28 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Declaration.size" class="classattr">
+                            <div id="Declaration.name" class="classattr">
                                 <div class="attr variable">
-            <span class="name">size</span>
+            <span class="name">name</span>
 
         
     </div>
-    <a class="headerlink" href="#Declaration.size"></a>
+    <a class="headerlink" href="#Declaration.name"></a>
     
     
+
+                            </div>
+                            <div id="Declaration.memory_type" class="classattr">
+                                <div class="attr variable">
+            <span class="name">memory_type</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Declaration.memory_type"></a>
+    
+            <div class="docstring"><p>Get a string representation of the type of memory being declared.</p>
+</div>
+
 
                             </div>
                             <div class="inherited">
@@ -4783,7 +4783,7 @@ and you can then use it in places where a <code><a href="#MemoryReference">Memor
 
 <h1 id="example">Example</h1>
 
-<p>With use of the warlus operator, you can often write a list of instructions
+<p>With use of the walrus operator, you can often write a list of instructions
 without needing to explicitly declare <code><a href="#MemoryReference">MemoryReference</a></code> objects:</p>
 
 <div class="pdoc-code codehilite">
@@ -4964,7 +4964,7 @@ not arbitrary numeric literals.</p>
 <pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.instructions</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Declaration</span><span class="p">,</span> <span class="n">ScalarType</span><span class="p">,</span> <span class="n">UnaryLogic</span>
 
 <span class="n">x</span> <span class="o">=</span> <span class="n">Declaration</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">,</span> <span class="n"><a href="#ScalarType.INTEGER">ScalarType.INTEGER</a></span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
-<span class="n">n</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="ow">not</span><span class="p">()</span>
+<span class="n">n</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">not_</span><span class="p">()</span>
 <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">UnaryLogic</span><span class="p">)</span>
 <span class="k">assert</span> <span class="n">n</span><span class="o">.</span><span class="n">to_quil</span><span class="p">()</span> <span class="o">==</span> <span class="s2">&quot;NOT x[2]&quot;</span>  <span class="c1"># x[2] := ~x[2]</span>
 </code></pre>
@@ -5200,19 +5200,6 @@ See the Quil specification for more details on valid comparisons.</p>
 </div>
 
 
-                            <div id="DefGateSequence.gates" class="classattr">
-                                <div class="attr variable">
-            <span class="name">gates</span>
-
-        
-    </div>
-    <a class="headerlink" href="#DefGateSequence.gates"></a>
-    
-            <div class="docstring"><p>The list of <code><a href="#Gate">Gate</a></code> objects that make up the sequence.</p>
-</div>
-
-
-                            </div>
                             <div id="DefGateSequence.qubits" class="classattr">
                                 <div class="attr variable">
             <span class="name">qubits</span>
@@ -5222,6 +5209,19 @@ See the Quil specification for more details on valid comparisons.</p>
     <a class="headerlink" href="#DefGateSequence.qubits"></a>
     
             <div class="docstring"><p>The list of qubit variable names in the gate signature.</p>
+</div>
+
+
+                            </div>
+                            <div id="DefGateSequence.gates" class="classattr">
+                                <div class="attr variable">
+            <span class="name">gates</span>
+
+        
+    </div>
+    <a class="headerlink" href="#DefGateSequence.gates"></a>
+    
+            <div class="docstring"><p>The list of <code><a href="#Gate">Gate</a></code> objects that make up the sequence.</p>
 </div>
 
 
@@ -5364,17 +5364,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Delay.duration" class="classattr">
-                                <div class="attr variable">
-            <span class="name">duration</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Delay.duration"></a>
-    
-    
-
-                            </div>
                             <div id="Delay.qubits" class="classattr">
                                 <div class="attr variable">
             <span class="name">qubits</span>
@@ -5386,13 +5375,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="Delay.frame_names" class="classattr">
+                            <div id="Delay.duration" class="classattr">
                                 <div class="attr variable">
-            <span class="name">frame_names</span>
+            <span class="name">duration</span>
 
         
     </div>
-    <a class="headerlink" href="#Delay.frame_names"></a>
+    <a class="headerlink" href="#Delay.duration"></a>
     
     
 
@@ -5404,6 +5393,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#Delay.frames"></a>
+    
+    
+
+                            </div>
+                            <div id="Delay.frame_names" class="classattr">
+                                <div class="attr variable">
+            <span class="name">frame_names</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Delay.frame_names"></a>
     
     
 
@@ -5614,19 +5614,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="ExternParameter.mutable" class="classattr">
-                                <div class="attr variable">
-            <span class="name">mutable</span>
-
-        
-    </div>
-    <a class="headerlink" href="#ExternParameter.mutable"></a>
-    
-            <div class="docstring"><p>Whether the parameter is mutable.</p>
-</div>
-
-
-                            </div>
                             <div id="ExternParameter.data_type" class="classattr">
                                 <div class="attr variable">
             <span class="name">data_type</span>
@@ -5636,6 +5623,19 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     <a class="headerlink" href="#ExternParameter.data_type"></a>
     
             <div class="docstring"><p>The data type of the parameter.</p>
+</div>
+
+
+                            </div>
+                            <div id="ExternParameter.mutable" class="classattr">
+                                <div class="attr variable">
+            <span class="name">mutable</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ExternParameter.mutable"></a>
+    
+            <div class="docstring"><p>Whether the parameter is mutable.</p>
 </div>
 
 
@@ -5827,19 +5827,6 @@ for details on how these signatures are formed.</p>
 
 
                             </div>
-                            <div id="ExternSignature.parameters" class="classattr">
-                                <div class="attr variable">
-            <span class="name">parameters</span>
-
-        
-    </div>
-    <a class="headerlink" href="#ExternSignature.parameters"></a>
-    
-            <div class="docstring"><p>The parameters of the extern signature.</p>
-</div>
-
-
-                            </div>
                             <div id="ExternSignature.return_type" class="classattr">
                                 <div class="attr variable">
             <span class="name">return_type</span>
@@ -5849,6 +5836,19 @@ for details on how these signatures are formed.</p>
     <a class="headerlink" href="#ExternSignature.return_type"></a>
     
             <div class="docstring"><p>The return type of the extern signature, if any.</p>
+</div>
+
+
+                            </div>
+                            <div id="ExternSignature.parameters" class="classattr">
+                                <div class="attr variable">
+            <span class="name">parameters</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ExternSignature.parameters"></a>
+    
+            <div class="docstring"><p>The parameters of the extern signature.</p>
 </div>
 
 
@@ -6008,7 +6008,7 @@ A [<code><a href="#FormalArgument">FormalArgument</a></code>] is a specific kind
 that represents a variable name used in Quil definitions.
 Although many places that need a [<code><a href="#Qubit">Qubit</a></code>] can accept any variant,
 some places limit the acceptable variants (typically to exclude [<code><a href="#QubitPlaceholder">QubitPlaceholder</a></code>]s),
-so its necessary to have a separate type for formal arguments.</p>
+so it's necessary to have a separate type for formal arguments.</p>
 
 <p>Since we need the type anyway, we can take advantage of it
 to provide one that operates more efficiently within the Python runtime,
@@ -6313,7 +6313,7 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     <a class="headerlink" href="#Gate.controlled"></a>
     
             <div class="docstring"><p>Return a copy of the <code><a href="#Gate">Gate</a></code> with the <code>CONTROLLED</code> modifier added to it
-using the given control qubit or quibits.</p>
+using the given control qubit or qubits.</p>
 </div>
 
 
@@ -6331,7 +6331,7 @@ using the given control qubit or quibits.</p>
             <div class="docstring"><p>Return a copy of the <code><a href="#Gate">Gate</a></code> with the <code>FORKED</code> modifier added to it.</p>
 
 <p>Raises a <code><a href="#GateError">GateError</a></code> if the number of provided alternate parameters
-don't equal the number of existing parameters.</p>
+doesn't equal the number of existing parameters.</p>
 </div>
 
 
@@ -6383,7 +6383,7 @@ other invalid input parameters may silently return an invalid result.</p>
             <div class="docstring"><p>Return a list of the indices of the qubits this <code><a href="#Gate">Gate</a></code> acts on,
 assuming they are all <code>Qubit.Fixed</code>.</p>
 
-<p>Raises a an error if any of the qubits are not fixed.</p>
+<p>Raises an error if any of the qubits are not fixed.</p>
 
 <p>Note: Unlike most other <code><a href="#Gate.get_qubit_indices">get_qubit_indices</a></code> methods,
 this one returns a <code>list[int]</code>, not a <code>set[int]</code>.</p>
@@ -6456,13 +6456,24 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Gate.name" class="classattr">
+                            <div id="Gate.qubits" class="classattr">
                                 <div class="attr variable">
-            <span class="name">name</span>
+            <span class="name">qubits</span>
 
         
     </div>
-    <a class="headerlink" href="#Gate.name"></a>
+    <a class="headerlink" href="#Gate.qubits"></a>
+    
+    
+
+                            </div>
+                            <div id="Gate.modifiers" class="classattr">
+                                <div class="attr variable">
+            <span class="name">modifiers</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Gate.modifiers"></a>
     
     
 
@@ -6482,24 +6493,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Gate.modifiers" class="classattr">
+                            <div id="Gate.name" class="classattr">
                                 <div class="attr variable">
-            <span class="name">modifiers</span>
+            <span class="name">name</span>
 
         
     </div>
-    <a class="headerlink" href="#Gate.modifiers"></a>
-    
-    
-
-                            </div>
-                            <div id="Gate.qubits" class="classattr">
-                                <div class="attr variable">
-            <span class="name">qubits</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Gate.qubits"></a>
+    <a class="headerlink" href="#Gate.name"></a>
     
     
 
@@ -6535,7 +6535,7 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     </div>
     <a class="headerlink" href="#GateConstructor"></a>
     
-            <div class="docstring"><p>A callable that can be used to bind [<code>Qubits</code>]s to a [<code><a href="#GateDefinition">GateDefinition</a></code>],
+            <div class="docstring"><p>A callable that can be used to bind [<code><a href="#Qubit">Qubit</a></code>]s to a [<code><a href="#GateDefinition">GateDefinition</a></code>],
 resulting in a new [<code><a href="#Gate">Gate</a></code>] instance.</p>
 
 <p>This is returned from [<code>GateDefinition::get_constructor</code>] when the definition has no parameters,
@@ -6554,7 +6554,7 @@ or from [<code>GateConstructorPartial::__call__</code>] which binds parameters t
     </div>
     <a class="headerlink" href="#GateConstructorPartial"></a>
     
-            <div class="docstring"><p>A callable that can be used to bind [<code>Expression</code>]s to parameters of a [<code><a href="#GateDefinition">GateDefinition</a></code>],</p>
+            <div class="docstring"><p>A callable that can be used to bind [<code>Expression</code>]s to parameters of a [<code><a href="#GateDefinition">GateDefinition</a></code>].</p>
 
 <p>This is returned from <code><a href="#GateDefinition.get_constructor">GateDefinition.get_constructor()</a></code> when the definition has parameters.
 Call it to get a <code><a href="#GateConstructor">GateConstructor</a></code> that can be used to bind qubits to the [<code><a href="#Gate">Gate</a></code>] call.
@@ -6676,6 +6676,47 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
+                            <div id="GateDefinition.signature" class="classattr">
+                                <div class="attr variable">
+            <span class="name">signature</span>
+
+        
+    </div>
+    <a class="headerlink" href="#GateDefinition.signature"></a>
+    
+    
+
+                            </div>
+                            <div id="GateDefinition.matrix" class="classattr">
+                                <div class="attr variable">
+            <span class="name">matrix</span>
+
+        
+    </div>
+    <a class="headerlink" href="#GateDefinition.matrix"></a>
+    
+            <div class="docstring"><p>Get the matrix that defines this <code><a href="#GateDefinition">GateDefinition</a></code>, if it has one.</p>
+
+<p>This raises an exception if the <code><a href="#GateDefinition">GateDefinition</a></code>'s <code><a href="#GateDefinition.specification">specification</a></code> is not a matrix.</p>
+</div>
+
+
+                            </div>
+                            <div id="GateDefinition.permutation" class="classattr">
+                                <div class="attr variable">
+            <span class="name">permutation</span>
+
+        
+    </div>
+    <a class="headerlink" href="#GateDefinition.permutation"></a>
+    
+            <div class="docstring"><p>Get the permutation that defines this <code><a href="#GateDefinition">GateDefinition</a></code>, if it has one.</p>
+
+<p>This raises an exception if the <code><a href="#GateDefinition">GateDefinition</a></code>'s <code><a href="#GateDefinition.specification">specification</a></code> is not a permutation.</p>
+</div>
+
+
+                            </div>
                             <div id="GateDefinition.name" class="classattr">
                                 <div class="attr variable">
             <span class="name">name</span>
@@ -6698,15 +6739,19 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="GateDefinition.signature" class="classattr">
+                            <div id="GateDefinition.body" class="classattr">
                                 <div class="attr variable">
-            <span class="name">signature</span>
+            <span class="name">body</span>
 
         
     </div>
-    <a class="headerlink" href="#GateDefinition.signature"></a>
+    <a class="headerlink" href="#GateDefinition.body"></a>
     
-    
+            <div class="docstring"><p>Get the [<code><a href="#PauliSum">PauliSum</a></code>] of the gate definition, if it is defined by one.</p>
+
+<p>This raises an exception if the <code><a href="#GateDefinition">GateDefinition</a></code>'s <code><a href="#GateDefinition.specification">specification</a></code> is not a PauliSum.</p>
+</div>
+
 
                             </div>
                             <div id="GateDefinition.parameters" class="classattr">
@@ -6722,51 +6767,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 <p>Note that this allocates a new list each time it is called,
 and cannot be used to modify the definition;
 <code><a href="#GateDefinition">GateDefinition</a></code>s are immutable so they can be consistent with <code>__hash__</code>.</p>
-</div>
-
-
-                            </div>
-                            <div id="GateDefinition.permutation" class="classattr">
-                                <div class="attr variable">
-            <span class="name">permutation</span>
-
-        
-    </div>
-    <a class="headerlink" href="#GateDefinition.permutation"></a>
-    
-            <div class="docstring"><p>Get the permutation that defines this <code><a href="#GateDefinition">GateDefinition</a></code>, if it has one.</p>
-
-<p>This raises an exception if the <code><a href="#GateDefinition">GateDefinition</a></code>'s <code><a href="#GateDefinition.specification">specification</a></code> is not a permutation.</p>
-</div>
-
-
-                            </div>
-                            <div id="GateDefinition.matrix" class="classattr">
-                                <div class="attr variable">
-            <span class="name">matrix</span>
-
-        
-    </div>
-    <a class="headerlink" href="#GateDefinition.matrix"></a>
-    
-            <div class="docstring"><p>Get the matrix that defines this <code><a href="#GateDefinition">GateDefinition</a></code>, if it has one.</p>
-
-<p>This raises an exception if the <code><a href="#GateDefinition">GateDefinition</a></code>'s <code><a href="#GateDefinition.specification">specification</a></code> is not a matrix.</p>
-</div>
-
-
-                            </div>
-                            <div id="GateDefinition.body" class="classattr">
-                                <div class="attr variable">
-            <span class="name">body</span>
-
-        
-    </div>
-    <a class="headerlink" href="#GateDefinition.body"></a>
-    
-            <div class="docstring"><p>Get the [<code><a href="#PauliSum">PauliSum</a></code>] of the gate definition, if it is defined by one.</p>
-
-<p>This raises an exception if the <code><a href="#GateDefinition">GateDefinition</a></code>'s <code><a href="#GateDefinition.specification">specification</a></code> is not a PauliSum.</p>
 </div>
 
 
@@ -6937,28 +6937,6 @@ To get a signature from a definition, use <code><a href="#GateDefinition.signatu
 </div>
 
 
-                            <div id="GateSignature.qubit_parameters" class="classattr">
-                                <div class="attr variable">
-            <span class="name">qubit_parameters</span>
-
-        
-    </div>
-    <a class="headerlink" href="#GateSignature.qubit_parameters"></a>
-    
-    
-
-                            </div>
-                            <div id="GateSignature.gate_type" class="classattr">
-                                <div class="attr variable">
-            <span class="name">gate_type</span>
-
-        
-    </div>
-    <a class="headerlink" href="#GateSignature.gate_type"></a>
-    
-    
-
-                            </div>
                             <div id="GateSignature.gate_parameters" class="classattr">
                                 <div class="attr variable">
             <span class="name">gate_parameters</span>
@@ -6977,6 +6955,28 @@ To get a signature from a definition, use <code><a href="#GateDefinition.signatu
         
     </div>
     <a class="headerlink" href="#GateSignature.name"></a>
+    
+    
+
+                            </div>
+                            <div id="GateSignature.qubit_parameters" class="classattr">
+                                <div class="attr variable">
+            <span class="name">qubit_parameters</span>
+
+        
+    </div>
+    <a class="headerlink" href="#GateSignature.qubit_parameters"></a>
+    
+    
+
+                            </div>
+                            <div id="GateSignature.gate_type" class="classattr">
+                                <div class="attr variable">
+            <span class="name">gate_type</span>
+
+        
+    </div>
+    <a class="headerlink" href="#GateSignature.gate_type"></a>
     
     
 
@@ -7448,7 +7448,7 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
             <div class="docstring"><p>Superclass for all [<code><a href="#Instruction">Instruction</a></code>] variants in Python.</p>
 
-<p>The subclasses of this class are the various Quil instructions types.</p>
+<p>The subclasses of this class are the various Quil instruction types.</p>
 
 <div class="pdoc-code codehilite">
 <pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.instructions</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Instruction</span><span class="p">,</span> <span class="n">Gate</span><span class="p">,</span> <span class="n">Qubit</span>
@@ -7855,17 +7855,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="JumpWhen.target" class="classattr">
-                                <div class="attr variable">
-            <span class="name">target</span>
-
-        
-    </div>
-    <a class="headerlink" href="#JumpWhen.target"></a>
-    
-    
-
-                            </div>
                             <div id="JumpWhen.condition" class="classattr">
                                 <div class="attr variable">
             <span class="name">condition</span>
@@ -7873,6 +7862,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#JumpWhen.condition"></a>
+    
+    
+
+                            </div>
+                            <div id="JumpWhen.target" class="classattr">
+                                <div class="attr variable">
+            <span class="name">target</span>
+
+        
+    </div>
+    <a class="headerlink" href="#JumpWhen.target"></a>
     
     
 
@@ -7964,6 +7964,21 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
+                            <div id="Label.label" class="classattr">
+                                <div class="attr variable">
+            <span class="name">label</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Label.label"></a>
+    
+            <div class="docstring"><p>Get a copy of the <code><a href="#Label">Label</a></code>'s <code><a href="#Label.target">target</a></code>.</p>
+
+<p>This is an alias of <code><a href="#Label.target">target</a></code>, the canonical name of this property.</p>
+</div>
+
+
+                            </div>
                             <div id="Label.name" class="classattr">
                                 <div class="attr variable">
             <span class="name">name</span>
@@ -8001,21 +8016,6 @@ and if so, get its name:</p>
     <a class="headerlink" href="#Label.target"></a>
     
     
-
-                            </div>
-                            <div id="Label.label" class="classattr">
-                                <div class="attr variable">
-            <span class="name">label</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Label.label"></a>
-    
-            <div class="docstring"><p>Get a copy of the <code><a href="#Label">Label</a></code>'s <code><a href="#Label.target">target</a></code>.</p>
-
-<p>This is an alias of <code><a href="#Label.target">target</a></code>, the canonical name of this property.</p>
-</div>
-
 
                             </div>
                             <div class="inherited">
@@ -8117,28 +8117,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Load.left" class="classattr">
-                                <div class="attr variable">
-            <span class="name">left</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Load.left"></a>
-    
-    
-
-                            </div>
-                            <div id="Load.right" class="classattr">
-                                <div class="attr variable">
-            <span class="name">right</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Load.right"></a>
-    
-    
-
-                            </div>
                             <div id="Load.destination" class="classattr">
                                 <div class="attr variable">
             <span class="name">destination</span>
@@ -8146,17 +8124,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#Load.destination"></a>
-    
-    
-
-                            </div>
-                            <div id="Load.offset" class="classattr">
-                                <div class="attr variable">
-            <span class="name">offset</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Load.offset"></a>
     
     
 
@@ -8172,6 +8139,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
+                            <div id="Load.right" class="classattr">
+                                <div class="attr variable">
+            <span class="name">right</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Load.right"></a>
+    
+    
+
+                            </div>
                             <div id="Load.source" class="classattr">
                                 <div class="attr variable">
             <span class="name">source</span>
@@ -8179,6 +8157,28 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#Load.source"></a>
+    
+    
+
+                            </div>
+                            <div id="Load.left" class="classattr">
+                                <div class="attr variable">
+            <span class="name">left</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Load.left"></a>
+    
+    
+
+                            </div>
+                            <div id="Load.offset" class="classattr">
+                                <div class="attr variable">
+            <span class="name">offset</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Load.offset"></a>
     
     
 
@@ -8285,17 +8285,15 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="MeasureCalibrationDefinition.name" class="classattr">
+                            <div id="MeasureCalibrationDefinition.identifier" class="classattr">
                                 <div class="attr variable">
-            <span class="name">name</span>
+            <span class="name">identifier</span>
 
         
     </div>
-    <a class="headerlink" href="#MeasureCalibrationDefinition.name"></a>
+    <a class="headerlink" href="#MeasureCalibrationDefinition.identifier"></a>
     
-            <div class="docstring"><p>The Quil-T name of the measurement that this measure calibration definition is for, if any.</p>
-</div>
-
+    
 
                             </div>
                             <div id="MeasureCalibrationDefinition.instructions" class="classattr">
@@ -8309,6 +8307,19 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
+                            <div id="MeasureCalibrationDefinition.name" class="classattr">
+                                <div class="attr variable">
+            <span class="name">name</span>
+
+        
+    </div>
+    <a class="headerlink" href="#MeasureCalibrationDefinition.name"></a>
+    
+            <div class="docstring"><p>The Quil-T name of the measurement that this measure calibration definition is for, if any.</p>
+</div>
+
+
+                            </div>
                             <div id="MeasureCalibrationDefinition.qubit" class="classattr">
                                 <div class="attr variable">
             <span class="name">qubit</span>
@@ -8320,28 +8331,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
             <div class="docstring"><p>The qubit that this measure calibration definition is for.</p>
 </div>
 
-
-                            </div>
-                            <div id="MeasureCalibrationDefinition.instrs" class="classattr">
-                                <div class="attr variable">
-            <span class="name">instrs</span>
-
-        
-    </div>
-    <a class="headerlink" href="#MeasureCalibrationDefinition.instrs"></a>
-    
-    
-
-                            </div>
-                            <div id="MeasureCalibrationDefinition.identifier" class="classattr">
-                                <div class="attr variable">
-            <span class="name">identifier</span>
-
-        
-    </div>
-    <a class="headerlink" href="#MeasureCalibrationDefinition.identifier"></a>
-    
-    
 
                             </div>
                             <div id="MeasureCalibrationDefinition.target" class="classattr">
@@ -8365,6 +8354,17 @@ result to, if this is a measurement for record.</p>
         
     </div>
     <a class="headerlink" href="#MeasureCalibrationDefinition.memory_reference"></a>
+    
+    
+
+                            </div>
+                            <div id="MeasureCalibrationDefinition.instrs" class="classattr">
+                                <div class="attr variable">
+            <span class="name">instrs</span>
+
+        
+    </div>
+    <a class="headerlink" href="#MeasureCalibrationDefinition.instrs"></a>
     
     
 
@@ -8423,19 +8423,6 @@ result to, if this is a measurement for record.</p>
 
 
                             </div>
-                            <div id="MeasureCalibrationIdentifier.qubit" class="classattr">
-                                <div class="attr variable">
-            <span class="name">qubit</span>
-
-        
-    </div>
-    <a class="headerlink" href="#MeasureCalibrationIdentifier.qubit"></a>
-    
-            <div class="docstring"><p>The qubit which is being measured.</p>
-</div>
-
-
-                            </div>
                             <div id="MeasureCalibrationIdentifier.name" class="classattr">
                                 <div class="attr variable">
             <span class="name">name</span>
@@ -8445,6 +8432,19 @@ result to, if this is a measurement for record.</p>
     <a class="headerlink" href="#MeasureCalibrationIdentifier.name"></a>
     
             <div class="docstring"><p>The Quil-T name of the measurement, if any.</p>
+</div>
+
+
+                            </div>
+                            <div id="MeasureCalibrationIdentifier.qubit" class="classattr">
+                                <div class="attr variable">
+            <span class="name">qubit</span>
+
+        
+    </div>
+    <a class="headerlink" href="#MeasureCalibrationIdentifier.qubit"></a>
+    
+            <div class="docstring"><p>The qubit which is being measured.</p>
 </div>
 
 
@@ -8569,13 +8569,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="Measurement.qubit" class="classattr">
+                            <div id="Measurement.target" class="classattr">
                                 <div class="attr variable">
-            <span class="name">qubit</span>
+            <span class="name">target</span>
 
         
     </div>
-    <a class="headerlink" href="#Measurement.qubit"></a>
+    <a class="headerlink" href="#Measurement.target"></a>
     
     
 
@@ -8593,13 +8593,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Measurement.target" class="classattr">
+                            <div id="Measurement.qubit" class="classattr">
                                 <div class="attr variable">
-            <span class="name">target</span>
+            <span class="name">qubit</span>
 
         
     </div>
-    <a class="headerlink" href="#Measurement.target"></a>
+    <a class="headerlink" href="#Measurement.qubit"></a>
     
     
 
@@ -8690,30 +8690,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="MemoryReference.index" class="classattr">
-                                <div class="attr variable">
-            <span class="name">index</span>
-
-        
-    </div>
-    <a class="headerlink" href="#MemoryReference.index"></a>
-    
-            <div class="docstring"><p>The offset into the memory region.</p>
-</div>
-
-
-                            </div>
-                            <div id="MemoryReference.declared_size" class="classattr">
-                                <div class="attr variable">
-            <span class="name">declared_size</span>
-
-        
-    </div>
-    <a class="headerlink" href="#MemoryReference.declared_size"></a>
-    
-    
-
-                            </div>
                             <div id="MemoryReference.offset" class="classattr">
                                 <div class="attr variable">
             <span class="name">offset</span>
@@ -8736,6 +8712,30 @@ will be replaced with a <code>__repr__</code> representation of that component.<
             <div class="docstring"><p>The name of the variable.</p>
 </div>
 
+
+                            </div>
+                            <div id="MemoryReference.index" class="classattr">
+                                <div class="attr variable">
+            <span class="name">index</span>
+
+        
+    </div>
+    <a class="headerlink" href="#MemoryReference.index"></a>
+    
+            <div class="docstring"><p>The offset into the memory region.</p>
+</div>
+
+
+                            </div>
+                            <div id="MemoryReference.declared_size" class="classattr">
+                                <div class="attr variable">
+            <span class="name">declared_size</span>
+
+        
+    </div>
+    <a class="headerlink" href="#MemoryReference.declared_size"></a>
+    
+    
 
                             </div>
                 </section>
@@ -8829,28 +8829,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Move.left" class="classattr">
+                            <div id="Move.right" class="classattr">
                                 <div class="attr variable">
-            <span class="name">left</span>
+            <span class="name">right</span>
 
         
     </div>
-    <a class="headerlink" href="#Move.left"></a>
+    <a class="headerlink" href="#Move.right"></a>
     
-            <div class="docstring"><p>Get the destination [<code><a href="#MemoryReference">MemoryReference</a></code>] for this operation.</p>
+            <div class="docstring"><p>Get the source [<code><a href="#ArithmeticOperand">ArithmeticOperand</a></code>] for this operation.</p>
 </div>
 
-
-                            </div>
-                            <div id="Move.destination" class="classattr">
-                                <div class="attr variable">
-            <span class="name">destination</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Move.destination"></a>
-    
-    
 
                             </div>
                             <div id="Move.source" class="classattr">
@@ -8864,15 +8853,26 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="Move.right" class="classattr">
+                            <div id="Move.destination" class="classattr">
                                 <div class="attr variable">
-            <span class="name">right</span>
+            <span class="name">destination</span>
 
         
     </div>
-    <a class="headerlink" href="#Move.right"></a>
+    <a class="headerlink" href="#Move.destination"></a>
     
-            <div class="docstring"><p>Get the source [<code><a href="#ArithmeticOperand">ArithmeticOperand</a></code>] for this operation.</p>
+    
+
+                            </div>
+                            <div id="Move.left" class="classattr">
+                                <div class="attr variable">
+            <span class="name">left</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Move.left"></a>
+    
+            <div class="docstring"><p>Get the destination [<code><a href="#MemoryReference">MemoryReference</a></code>] for this operation.</p>
 </div>
 
 
@@ -9489,26 +9489,13 @@ including the case in which the list of operators is empty.</p>
 
 
                             </div>
-                            <div id="PauliTerm.program" class="classattr">
+                            <div id="PauliTerm.arguments" class="classattr">
                                 <div class="attr variable">
-            <span class="name">program</span>
+            <span class="name">arguments</span>
 
         
     </div>
-    <a class="headerlink" href="#PauliTerm.program"></a>
-    
-            <div class="docstring"><p>Create [<code>Program</code>] from the [<code><a href="#PauliTerm">PauliTerm</a></code>].</p>
-</div>
-
-
-                            </div>
-                            <div id="PauliTerm.expression" class="classattr">
-                                <div class="attr variable">
-            <span class="name">expression</span>
-
-        
-    </div>
-    <a class="headerlink" href="#PauliTerm.expression"></a>
+    <a class="headerlink" href="#PauliTerm.arguments"></a>
     
     
 
@@ -9529,13 +9516,26 @@ and will raise an error if the expression cannot be simplified.</p>
 
 
                             </div>
-                            <div id="PauliTerm.arguments" class="classattr">
+                            <div id="PauliTerm.program" class="classattr">
                                 <div class="attr variable">
-            <span class="name">arguments</span>
+            <span class="name">program</span>
 
         
     </div>
-    <a class="headerlink" href="#PauliTerm.arguments"></a>
+    <a class="headerlink" href="#PauliTerm.program"></a>
+    
+            <div class="docstring"><p>Create a [<code>Program</code>] from the [<code><a href="#PauliTerm">PauliTerm</a></code>].</p>
+</div>
+
+
+                            </div>
+                            <div id="PauliTerm.expression" class="classattr">
+                                <div class="attr variable">
+            <span class="name">expression</span>
+
+        
+    </div>
+    <a class="headerlink" href="#PauliTerm.expression"></a>
     
     
 
@@ -9618,17 +9618,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Pragma.command" class="classattr">
-                                <div class="attr variable">
-            <span class="name">command</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Pragma.command"></a>
-    
-    
-
-                            </div>
                             <div id="Pragma.name" class="classattr">
                                 <div class="attr variable">
             <span class="name">name</span>
@@ -9636,6 +9625,28 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#Pragma.name"></a>
+    
+    
+
+                            </div>
+                            <div id="Pragma.data" class="classattr">
+                                <div class="attr variable">
+            <span class="name">data</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Pragma.data"></a>
+    
+    
+
+                            </div>
+                            <div id="Pragma.command" class="classattr">
+                                <div class="attr variable">
+            <span class="name">command</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Pragma.command"></a>
     
     
 
@@ -9658,17 +9669,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#Pragma.freeform_string"></a>
-    
-    
-
-                            </div>
-                            <div id="Pragma.data" class="classattr">
-                                <div class="attr variable">
-            <span class="name">data</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Pragma.data"></a>
     
     
 
@@ -9870,17 +9870,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Pulse.blocking" class="classattr">
-                                <div class="attr variable">
-            <span class="name">blocking</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Pulse.blocking"></a>
-    
-    
-
-                            </div>
                             <div id="Pulse.frame" class="classattr">
                                 <div class="attr variable">
             <span class="name">frame</span>
@@ -9892,17 +9881,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="Pulse.nonblocking" class="classattr">
-                                <div class="attr variable">
-            <span class="name">nonblocking</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Pulse.nonblocking"></a>
-    
-    
-
-                            </div>
                             <div id="Pulse.waveform" class="classattr">
                                 <div class="attr variable">
             <span class="name">waveform</span>
@@ -9910,6 +9888,28 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#Pulse.waveform"></a>
+    
+    
+
+                            </div>
+                            <div id="Pulse.blocking" class="classattr">
+                                <div class="attr variable">
+            <span class="name">blocking</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Pulse.blocking"></a>
+    
+    
+
+                            </div>
+                            <div id="Pulse.nonblocking" class="classattr">
+                                <div class="attr variable">
+            <span class="name">nonblocking</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Pulse.nonblocking"></a>
     
     
 
@@ -10130,13 +10130,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="RawCapture.memory_region" class="classattr">
+                            <div id="RawCapture.nonblocking" class="classattr">
                                 <div class="attr variable">
-            <span class="name">memory_region</span>
+            <span class="name">nonblocking</span>
 
         
     </div>
-    <a class="headerlink" href="#RawCapture.memory_region"></a>
+    <a class="headerlink" href="#RawCapture.nonblocking"></a>
     
     
 
@@ -10148,6 +10148,28 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#RawCapture.blocking"></a>
+    
+    
+
+                            </div>
+                            <div id="RawCapture.memory_region" class="classattr">
+                                <div class="attr variable">
+            <span class="name">memory_region</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RawCapture.memory_region"></a>
+    
+    
+
+                            </div>
+                            <div id="RawCapture.frame" class="classattr">
+                                <div class="attr variable">
+            <span class="name">frame</span>
+
+        
+    </div>
+    <a class="headerlink" href="#RawCapture.frame"></a>
     
     
 
@@ -10170,28 +10192,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#RawCapture.memory_reference"></a>
-    
-    
-
-                            </div>
-                            <div id="RawCapture.frame" class="classattr">
-                                <div class="attr variable">
-            <span class="name">frame</span>
-
-        
-    </div>
-    <a class="headerlink" href="#RawCapture.frame"></a>
-    
-    
-
-                            </div>
-                            <div id="RawCapture.nonblocking" class="classattr">
-                                <div class="attr variable">
-            <span class="name">nonblocking</span>
-
-        
-    </div>
-    <a class="headerlink" href="#RawCapture.nonblocking"></a>
     
     
 
@@ -10517,17 +10517,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="SetFrequency.frequency" class="classattr">
-                                <div class="attr variable">
-            <span class="name">frequency</span>
-
-        
-    </div>
-    <a class="headerlink" href="#SetFrequency.frequency"></a>
-    
-    
-
-                            </div>
                             <div id="SetFrequency.freq" class="classattr">
                                 <div class="attr variable">
             <span class="name">freq</span>
@@ -10535,6 +10524,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#SetFrequency.freq"></a>
+    
+    
+
+                            </div>
+                            <div id="SetFrequency.frequency" class="classattr">
+                                <div class="attr variable">
+            <span class="name">frequency</span>
+
+        
+    </div>
+    <a class="headerlink" href="#SetFrequency.frequency"></a>
     
     
 
@@ -10930,17 +10930,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="ShiftFrequency.frame" class="classattr">
-                                <div class="attr variable">
-            <span class="name">frame</span>
-
-        
-    </div>
-    <a class="headerlink" href="#ShiftFrequency.frame"></a>
-    
-    
-
-                            </div>
                             <div id="ShiftFrequency.frequency" class="classattr">
                                 <div class="attr variable">
             <span class="name">frequency</span>
@@ -10948,6 +10937,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#ShiftFrequency.frequency"></a>
+    
+    
+
+                            </div>
+                            <div id="ShiftFrequency.frame" class="classattr">
+                                <div class="attr variable">
+            <span class="name">frame</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ShiftFrequency.frame"></a>
     
     
 
@@ -11176,13 +11176,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="Store.target" class="classattr">
+                            <div id="Store.offset" class="classattr">
                                 <div class="attr variable">
-            <span class="name">target</span>
+            <span class="name">offset</span>
 
         
     </div>
-    <a class="headerlink" href="#Store.target"></a>
+    <a class="headerlink" href="#Store.offset"></a>
     
     
 
@@ -11198,13 +11198,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="Store.source" class="classattr">
+                            <div id="Store.target" class="classattr">
                                 <div class="attr variable">
-            <span class="name">source</span>
+            <span class="name">target</span>
 
         
     </div>
-    <a class="headerlink" href="#Store.source"></a>
+    <a class="headerlink" href="#Store.target"></a>
     
     
 
@@ -11220,6 +11220,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
+                            <div id="Store.source" class="classattr">
+                                <div class="attr variable">
+            <span class="name">source</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Store.source"></a>
+    
+    
+
+                            </div>
                             <div id="Store.right" class="classattr">
                                 <div class="attr variable">
             <span class="name">right</span>
@@ -11227,17 +11238,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#Store.right"></a>
-    
-    
-
-                            </div>
-                            <div id="Store.offset" class="classattr">
-                                <div class="attr variable">
-            <span class="name">offset</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Store.offset"></a>
     
     
 
@@ -11346,13 +11346,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="SwapPhases.frame_1" class="classattr">
+                            <div id="SwapPhases.frameB" class="classattr">
                                 <div class="attr variable">
-            <span class="name">frame_1</span>
+            <span class="name">frameB</span>
 
         
     </div>
-    <a class="headerlink" href="#SwapPhases.frame_1"></a>
+    <a class="headerlink" href="#SwapPhases.frameB"></a>
     
     
 
@@ -11368,13 +11368,13 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
 
                             </div>
-                            <div id="SwapPhases.frameB" class="classattr">
+                            <div id="SwapPhases.frame_1" class="classattr">
                                 <div class="attr variable">
-            <span class="name">frameB</span>
+            <span class="name">frame_1</span>
 
         
     </div>
-    <a class="headerlink" href="#SwapPhases.frameB"></a>
+    <a class="headerlink" href="#SwapPhases.frame_1"></a>
     
     
 
@@ -11631,17 +11631,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="UnaryLogic.target" class="classattr">
-                                <div class="attr variable">
-            <span class="name">target</span>
-
-        
-    </div>
-    <a class="headerlink" href="#UnaryLogic.target"></a>
-    
-    
-
-                            </div>
                             <div id="UnaryLogic.op" class="classattr">
                                 <div class="attr variable">
             <span class="name">op</span>
@@ -11671,6 +11660,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#UnaryLogic.operator"></a>
+    
+    
+
+                            </div>
+                            <div id="UnaryLogic.target" class="classattr">
+                                <div class="attr variable">
+            <span class="name">target</span>
+
+        
+    </div>
+    <a class="headerlink" href="#UnaryLogic.target"></a>
     
     
 
@@ -11930,17 +11930,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
     
     
 
-                            <div id="Waveform.parameters" class="classattr">
-                                <div class="attr variable">
-            <span class="name">parameters</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Waveform.parameters"></a>
-    
-    
-
-                            </div>
                             <div id="Waveform.matrix" class="classattr">
                                 <div class="attr variable">
             <span class="name">matrix</span>
@@ -11948,6 +11937,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#Waveform.matrix"></a>
+    
+    
+
+                            </div>
+                            <div id="Waveform.parameters" class="classattr">
+                                <div class="attr variable">
+            <span class="name">parameters</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Waveform.parameters"></a>
     
     
 
@@ -12045,17 +12045,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="WaveformDefinition.definition" class="classattr">
-                                <div class="attr variable">
-            <span class="name">definition</span>
-
-        
-    </div>
-    <a class="headerlink" href="#WaveformDefinition.definition"></a>
-    
-    
-
-                            </div>
                             <div id="WaveformDefinition.entries" class="classattr">
                                 <div class="attr variable">
             <span class="name">entries</span>
@@ -12076,6 +12065,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#WaveformDefinition.name"></a>
+    
+    
+
+                            </div>
+                            <div id="WaveformDefinition.definition" class="classattr">
+                                <div class="attr variable">
+            <span class="name">definition</span>
+
+        
+    </div>
+    <a class="headerlink" href="#WaveformDefinition.definition"></a>
     
     
 
@@ -12149,17 +12149,6 @@ will be replaced with a <code>__repr__</code> representation of that component.<
 
 
                             </div>
-                            <div id="WaveformInvocation.name" class="classattr">
-                                <div class="attr variable">
-            <span class="name">name</span>
-
-        
-    </div>
-    <a class="headerlink" href="#WaveformInvocation.name"></a>
-    
-    
-
-                            </div>
                             <div id="WaveformInvocation.parameters" class="classattr">
                                 <div class="attr variable">
             <span class="name">parameters</span>
@@ -12167,6 +12156,17 @@ will be replaced with a <code>__repr__</code> representation of that component.<
         
     </div>
     <a class="headerlink" href="#WaveformInvocation.parameters"></a>
+    
+    
+
+                            </div>
+                            <div id="WaveformInvocation.name" class="classattr">
+                                <div class="attr variable">
+            <span class="name">name</span>
+
+        
+    </div>
+    <a class="headerlink" href="#WaveformInvocation.name"></a>
     
     
 
