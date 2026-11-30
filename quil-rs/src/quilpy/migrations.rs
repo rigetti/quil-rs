@@ -1,6 +1,8 @@
 //! Helpers for migrating Python APIs.
 
-use pyo3::prelude::*;
+use std::borrow::Cow;
+
+use pyo3::{exceptions::PyTypeError, prelude::*};
 #[cfg(feature = "stubs")]
 use pyo3_stub_gen::PyStubType;
 
@@ -130,10 +132,49 @@ pub(crate) fn aliased_impl<A, B, R>(
 ///
 /// For examples, see the methods in the [`crate::instruction::quilpy`] module,
 /// or consider the constructor [`crate::instruction::PauliTerm::__new__`].
-#[derive(FromPyObject)]
 pub(crate) enum Migrate<New, Old> {
     New(New),
     Old(Old),
+}
+
+impl<'a, 'py, New, Old> FromPyObject<'a, 'py> for Migrate<New, Old>
+where
+    New: FromPyObject<'a, 'py>,
+    Old: FromPyObject<'a, 'py>,
+{
+    type Error = PyErr;
+
+    fn extract(ob: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        let err_new = match ob.extract::<New>() {
+            Ok(v) => return Ok(Self::New(v)),
+            Err(e) => e,
+        };
+
+        let err_old = match ob.extract::<Old>() {
+            Ok(v) => return Ok(Self::Old(v)),
+            Err(e) => e,
+        };
+
+        let got_name = ob.get_type().qualname();
+        let got_name = got_name
+            .as_ref()
+            .map(|name| name.to_string_lossy())
+            .unwrap_or_else(|_| Cow::Borrowed("<failed to extract type name>"));
+
+        let repr = ob.repr();
+        let repr = repr
+            .as_ref()
+            .map(|r| r.to_string_lossy())
+            .unwrap_or_else(|_| Cow::Borrowed("<failed to extract obj repr>"));
+
+        let err = PyTypeError::new_err(format!(
+            "invalid argument '{got_name}' ({repr}):\n - {}\n - {} (deprecated)",
+            err_new.into(),
+            err_old.into(),
+        ));
+
+        Err(err)
+    }
 }
 
 #[cfg(feature = "stubs")]
