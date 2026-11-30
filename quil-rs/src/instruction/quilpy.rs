@@ -30,7 +30,6 @@ use crate::{
         errors::{self, PickleError},
         impl_newargs, impl_stub_enum, impl_stub_like, impl_to_quil,
         memory::{DeclarationAt, MemoryReferenceLike, PyMemRef},
-        pauli::PauliArg,
         pickleable_enum, py_deprecated,
         singleton::{py_singleton, PyModuleSingletonExt},
         IntoNewArgs, Migrate, NewArgs, NonZeroU64, OneOrMore, Seq, Seq2, Via,
@@ -311,12 +310,20 @@ impl_instruction!([
     name = "Instruction",
     module = "quil._quil.instructions",
     subclass,
-    from_py_object,
+    skip_from_py_object,
     frozen,
     eq,
     hash
 )]
 pub struct PyInstruction;
+
+/// This is implemented manually so `clippy` won't complain about copy-on-clone.
+impl<'a, 'py> FromPyObject<'a, 'py> for PyInstruction {
+    type Error = PyErr;
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> Result<Self, Self::Error> {
+        Ok(*obj.cast::<Self>()?.try_borrow()?)
+    }
+}
 
 #[cfg_attr(not(feature = "stubs"), optipy::strip_pyo3(only_stubs))]
 #[cfg_attr(feature = "stubs", gen_stub_pymethods)]
@@ -4654,7 +4661,10 @@ mod macros {
 
 #[cfg(feature = "stubs")]
 mod stubs {
-    use crate::{expression::quilpy::Address, quilpy::impl_stub_enum};
+    use crate::{
+        expression::quilpy::Address,
+        quilpy::{impl_stub_enum, pauli::PauliArg},
+    };
     use pyo3_stub_gen::{impl_stub_type, type_alias};
 
     #[allow(clippy::wildcard_imports)]
