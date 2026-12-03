@@ -1,3 +1,4 @@
+from collections.abc import Iterable, Sequence
 import inspect
 import pickle
 from typing import Optional
@@ -5,13 +6,13 @@ from typing import Optional
 import pytest
 from syrupy.assertion import SnapshotAssertion
 
-from quil.instructions import Gate, Jump, Qubit, QubitPlaceholder, TargetPlaceholder, Measurement, Declaration, JumpWhen, ScalarType, Label
+from quil.instructions import Gate, Instruction, Jump, Qubit, QubitPlaceholder, TargetPlaceholder, Measurement, Declaration, JumpWhen, ScalarType, Label
 from quil.program import InstructionTarget, Program
 from quil import QuilError
 
-
-def test_pickle():
-    program = Program.parse(
+@pytest.fixture
+def program():
+    return Program.parse(
         """
 DECLARE ro BIT[2]
 H 0
@@ -20,9 +21,85 @@ MEASURE 0 ro[0]
 MEASURE 1 ro[1]
 """
     )
+
+
+def test_pickle(program: Program):
     pickled = pickle.dumps(program)
     unpickled = pickle.loads(pickled)
     assert program == unpickled
+
+
+class TestInstructions:
+    """Tests for the `instructions` (Sequence) property of `Program`."""
+
+    def test_is_sequence(self, program: Program):
+        assert isinstance(program.instructions, Sequence)
+
+    def test_iteration(self, program: Program):
+        assert len(program.instructions) > 0, "The `Program` fixture needs to have at least one instruction."
+
+        i, l = 0, len(program.instructions)
+        for i, (a, b) in enumerate(zip(program.instructions, program.instructions[::])):
+            assert a == b == program.instructions[i] == program.instructions[-(l - i)]
+            assert isinstance(a, Instruction)
+            assert isinstance(b, Instruction)
+        assert i == l - 1, f"Expected {l} iterations, but got {i + 1}."
+
+    def test_reverse_instructions(self, program: Program):
+        assert len(program.instructions) > 0, "The `Program` fixture needs to have at least one instruction."
+
+        i, l = 0, len(program.instructions)
+        for i, (a, b) in enumerate(zip(reversed(program.instructions), program.instructions[::-1])):
+            assert a == b == program.instructions[-(i+1)] == program.instructions[l - i - 1]
+        assert i == l - 1, f"Expected {l} iterations, but got {i + 1}."
+
+    def test_iter_empty(self):
+        assert list(Program().instructions) == []
+
+    def test_reverse_empty(self):
+        assert list(reversed(Program().instructions)) == []
+
+    def test_borrowing(self, program: Program):
+        """Confirm that getting `instructions` doesn't prevent borrowing `Program` as mutable,
+        even though it isn't a live view.
+
+        Note that this would fail::
+
+            program.add_instructions(program.instructions)
+
+        That's because `add_instructions` borrows `program` mutably,
+        then the first step of iterating `program.instructions`
+        attempts to borrows `program` (immutably) again, which will fail.
+        In general, you can't step `instructions` while mutably borrowing the `Program`,
+        since stepping it attempts to borrow the `Program` again.
+        """
+
+        assert len(program.instructions) > 0, "The `Program` fixture needs to have at least one instruction."
+
+        initial = list(program.instructions)
+        inst = program.instructions
+        program.add_instructions(initial)
+        # It's not a live view, so we don't see the newly added instructions.
+        assert list(inst) == initial
+        # But if we get `instructions` again, we see the new instructions.
+        assert list(program.instructions) == initial * 2
+
+        for inst in program.instructions:
+            program.add_instructions(inst)
+
+        program.add_instructions(*program.instructions)
+
+    def test_add_to_other(self, program: Program):
+        """Confirm we can use `instructions` as an argument to `add_instructions`
+        provided we're adding them to a different `Program`.
+        """
+        assert len(program.instructions) > 0, "The `Program` fixture needs to have at least one instruction."
+
+        other = Program()
+        other.add_instructions(program.instructions)
+        other.add_instructions(program.instructions)
+        assert list(other.instructions) == list(program.instructions) * 2
+
 
 def test_construction():
     def H(qubit: Qubit | str | int):
