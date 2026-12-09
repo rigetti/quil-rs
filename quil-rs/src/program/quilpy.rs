@@ -151,22 +151,15 @@ impl Program {
 
     /// Returns a read-only view over the program's instructions.
     ///
-    /// The return value acts as a `collections.abc.Sequence` over the instructions,
-    /// and so acts much the same as would a `list` (including slicing),
-    /// but only copies `Instruction`s when accessed, not when the view is created.
-    /// This is *not* a fully live view: the view's length is captured once, at the time
-    /// this property is accessed, and is not re-checked afterward.
-    /// Holding instances while mutating the `Program`'s instructions
-    /// can lead to seemingly inconsistent behavior,
-    /// so users should either avoid mutating the `Program` while holding onto a view
-    /// (re-accessing the property after any mutation to get a new view),
-    /// or wrap the view in `list()` to get a snapshot of the instructions at that time.
+    /// The return value is a live view `collections.abc.Sequence` over the instructions.
+    /// See the documentation on the `Program` class for important caveats about such view.
     #[getter(instructions)]
     fn py_instructions(slf: Bound<'_, Self>) -> iter::SequenceOf<Instruction> {
-        let len = slf.borrow().instructions.len();
-        iter::SequenceOf::new_mut(slf, len, |program: &Program, index| {
-            Ok(program.instructions.get(index).cloned())
-        })
+        iter::SequenceOf::new_live(
+            slf,
+            |program| program.instructions.len(),
+            |program, index| Ok(program.instructions.get(index).cloned()),
+        )
     }
 
     /// This is an alternative alias for `instructions`.
@@ -363,14 +356,25 @@ impl Program {
     /// Add one or more instructions to the end of the program.
     #[pyo3(name = "add_instructions", signature = (instructions, *more))]
     fn py_add_instructions(
-        &mut self,
+        // This manages borrowing itself so that `pgm.add_instructions(pgm.instructions)` works;
+        // if we used `&mut self`, `pgm` is mutably borrowed before `instructions` is extracted,
+        // and so an attempt to (immutably) borrow `pgm.instructions` would cause a borrow error.
+        slf: &Bound<'_, Self>,
         instructions: OneOrMore<AnyInstruction, Instruction>,
         more: Seq2<AnyInstruction, Instruction>,
-    ) {
+    ) -> PyResult<()> {
+        // If iterating over instructions does not require borrowing the program,
+        // we can keep the mutable borrow of the program for the entire iteration.
+        // If we encounter a borrow error, we instead iterate of the
+        // first we check if sequence length is small, and if so, collect them into a `Vec`,
+        // since we can trade some memory for all the borrow checking overhead.
+        // If the list looks long
+        let mut program = slf.try_borrow_mut()?;
         instructions
             .into_iter()
             .chain(more)
-            .for_each(|i| self.add_instruction(i));
+            .for_each(|i| program.add_instruction(i));
+        Ok(())
     }
 
     /// Return a new ``Program`` containing only the instructions
@@ -622,8 +626,8 @@ impl Program {
         Ok(self.wrap_in_loop(iteration_count_reference, start_label, num_iterations))
     }
 
-    /// This will raise an error if the program contains any unresolved
-    /// placeholders. This is because they can't be converted to valid quil,
+    /// This will raise an error if the program contains any unresolved placeholders.
+    /// This is because they can't be converted to valid quil,
     /// nor can they be serialized and deserialized in a consistent way.
     fn __getstate__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
         Ok(PyBytes::new(py, self.to_quil()?.as_bytes()))

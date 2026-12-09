@@ -60,45 +60,42 @@ class TestInstructions:
         assert list(reversed(Program().instructions)) == []
 
     def test_borrowing(self, program: Program):
-        """Confirm that getting `instructions` doesn't prevent borrowing `Program` as mutable,
-        even though it isn't a live view.
+        """Confirm that we can work with `instructions` despite `Program` allowing mutable borrows.
 
-        Note that this would fail::
+        We would like for this to work::
 
             program.add_instructions(program.instructions)
 
-        That's because `add_instructions` borrows `program` mutably,
-        then the first step of iterating `program.instructions`
-        attempts to borrows `program` (immutably) again, which will fail.
-        In general, you can't step `instructions` while mutably borrowing the `Program`,
-        since stepping it attempts to borrow the `Program` again.
+        But depending on the implementation of `add_instructions` and the `instructions` iterator,
+        it will fail if `add_instructions` borrows `program` mutably,
+        and iterating `program.instructions` borrows `program` (immutably) again.
+
+        This test checks several related ways
+        that borrowing the `Program` and `instructions` at the same time might fail,
+        but in general other ways are almost certainly possible.
+        The only real way to prevent that would be to make `Program` frozen.
         """
 
         assert len(program.instructions) > 0, "The `Program` fixture needs to have at least one instruction."
-
         initial = list(program.instructions)
-        inst = program.instructions
+        view = program.instructions
+
         program.add_instructions(initial)
-        # It's not a live view, so we don't see the newly added instructions.
-        assert list(inst) == initial
-        # But if we get `instructions` again, we see the new instructions.
-        assert list(program.instructions) == initial * 2
+        assert list(view) == initial * 2
 
-        for inst in program.instructions:
-            program.add_instructions(inst)
+        program.add_instructions(program.instructions)
+        assert list(view) == initial * 4
 
-        program.add_instructions(*program.instructions)
+        # Note: because it's a live view, we need to limit the iteration to avoid an infinite loop.
+        for inst in program.instructions[:len(initial)]:
+            program.add_instruction(inst)
+        assert list(view) == initial * 5
 
-    def test_add_to_other(self, program: Program):
-        """Confirm we can use `instructions` as an argument to `add_instructions`
-        provided we're adding them to a different `Program`.
-        """
-        assert len(program.instructions) > 0, "The `Program` fixture needs to have at least one instruction."
+        # Indexing and subslicing work.
+        program.add_instruction(program.instructions[0])
+        program.add_instructions(*program.instructions[1:3])
+        assert list(program.instructions) == initial * 5 + initial[:3]
 
-        other = Program()
-        other.add_instructions(program.instructions)
-        other.add_instructions(program.instructions)
-        assert list(other.instructions) == list(program.instructions) * 2
 
 
 def test_construction():

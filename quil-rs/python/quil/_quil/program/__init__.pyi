@@ -457,11 +457,78 @@ class Program:
     also the "headers" used to describe and manipulate those instructions, such as calibrations
     and frame definitions.
     
+    # For Rust Users
+    
+    For Rust users, many of this struct's properties are `pub` to provide easy read access,
+    but in general, you should treat these properties as read-only to avoid logical bugs.
+    Use methods such as [`Program::add_instruction`] to ensure the `Program` remains in a valid state.
+    
     # For Python Users
     
     The `quil.program` module contains classes for constructing and representing a Quil program.
     
-    ## Examples
+    ## Live Views
+    
+    This class has several properties to interact with the `Instruction`s that make up a `Program`.
+    The values returned by these properties are `collections.abc.Sequence`s,
+    and so acts much the same as would a `list`, supportting `len`, `iter`, and (sub)slicing.
+    These views are live: they reflect later changes to the `Program`'s instructions,
+    so you should wrap them in `list()` if you want a snapshot of the instructions at that time.
+    
+    ### Read-Only Views, Copies, and Mutability
+    
+    Many of these views are read-only, and you cannot modify the underlying `Program` via them.
+    In particular, attempting to set the value at an index or to append/extend the sequence
+    will raise an obvious Python error if the property/sequence is read-only.
+    Whether a view is read-only is documented on each property itself.
+    As usual, if the property itself is read-only, attempting to set it will also raise an error.
+    
+    At present (see implementation notes below), accessing a value at an index or by iterating
+    returns a **new copy** of the underlying data and **modifications to it will be lost**.
+    Because most `Instruction` classes are immutable, attempting to do so will raise an error,
+    but if the class allows mutation, something like `program.foo[3].bar = value`
+    **modifies a copy** of `program.foo[3]` then discards that copy entirely,
+    and unfortunately it will not raise an error, since it is technically valid Python code.
+    
+    If the property itself allows assignment, you may be able to replace the instance,
+    for example with something like `program.foo[3] = Foo(bar=value, baz=program.foo[3].baz)`.
+    
+    ### Implementation and Performance Details
+    
+    Though this Python package strives to hide the "Rust-y" parts of its implementation,
+    these particular attributes challenge how the two languages work together,
+    and so it is worth knowing how it works and what the performance implications are.
+    Note that the implementation details here may change in a future release,
+    but the general design goals described here are unlikely to change without good reason.
+    
+    From a performance perspective, the implementation used by these sequences
+    priorities use-cases that iterate over sequences a single time or only access a single element.
+    As a consequence, it only materializes Python objects when they are needed,
+    rather than materializing the entire list of Python objects immediately.
+    Furthermore, it does not maintain an internal cache of those objects,
+    but instead generates a new one each time an element is accessed or iterated over.
+    The result is that these operations are (relatively) cheap in both time and memory:
+    
+    - Length: `len(pgm.instructions)`
+    - Slicing: `pgm.instructions[2:5]`
+    - Subslicing: `pgm.instructions[::2][::3]`
+    - Indexed Access: `pgm.instructions[3]`
+    - Iteration: `for inst in program.instructions: ...`
+    - Reverse Iteration: `reversed(pgm.instructions)` or `pgm.instructions[::-1]`
+    
+    These priorities were chosen because they match the most common use-cases and access patterns,
+    but the trade off is that repeatedly accessing the same element or iterating the same sequence
+    is less efficient than it could be if the implementation cached the generated Python objects.
+    It also means that `pgm.instructions[3] is pgm.instructions[3]` is always `False`
+    and that modifying a value returned this way modifies the copy, not the underlying data.
+    
+    The good news is that if your use-case _does_ require repeatedly iterating over the same list
+    or accessing the same element multiple times, you can easily mitigate the performance cost
+    by simply assigning the first access (or `list(pgm.foo)` to a variable and using it thereafter.
+    Note that this will require more memory to create the full list of Python objects,
+    so you should benchmark this to see if it is worth the trade-off for your use-case.
+    
+    ## Program Examples
     
     ### Source Mapping for Calibration Expansion
     
@@ -533,45 +600,17 @@ class Program:
         This is an alternative alias for `instructions`.
         """
     @property
-    def calibrations(self) -> CalibrationSet: ...
-    @calibrations.setter
-    def calibrations(self, value: CalibrationSet) -> None: ...
-    @property
-    def circuits(self) -> builtins.dict[builtins.str, instructions.CircuitDefinition]: ...
-    @circuits.setter
-    def circuits(self, value: typing.Mapping[builtins.str, instructions.CircuitDefinition]) -> None: ...
-    @property
     def declarations(self) -> builtins.dict[builtins.str, instructions.Declaration]: ...
-    @property
-    def frames(self) -> FrameSet: ...
-    @frames.setter
-    def frames(self, value: FrameSet) -> None: ...
-    @property
-    def gate_definitions(self) -> builtins.dict[builtins.str, instructions.GateDefinition]: ...
-    @gate_definitions.setter
-    def gate_definitions(self, value: typing.Mapping[builtins.str, instructions.GateDefinition]) -> None: ...
     @property
     def instructions(self) -> collections.abc.Sequence[instructions.Instruction]:
         r"""
         Returns a read-only view over the program's instructions.
         
-        The return value acts as a `collections.abc.Sequence` over the instructions,
-        and so acts much the same as would a `list` (including slicing),
-        but only copies `Instruction`s when accessed, not when the view is created.
-        This is *not* a fully live view: the view's length is captured once, at the time
-        this property is accessed, and is not re-checked afterward.
-        Holding instances while mutating the `Program`'s instructions
-        can lead to seemingly inconsistent behavior,
-        so users should either avoid mutating the `Program` while holding onto a view
-        (re-accessing the property after any mutation to get a new view),
-        or wrap the view in `list()` to get a snapshot of the instructions at that time.
+        The return value is a live view `collections.abc.Sequence` over the instructions.
+        See the documentation on the `Program` class for important caveats about such view.
         """
     @instructions.setter
-    def instructions(self, value: typing.Sequence[instructions.Instruction]) -> None: ...
-    @property
-    def memory_regions(self) -> builtins.dict[builtins.str, MemoryRegion]: ...
-    @memory_regions.setter
-    def memory_regions(self, value: typing.Mapping[builtins.str, MemoryRegion]) -> None: ...
+    def instructions(self, value: typing.Sequence[_quil.instructions.Instruction]) -> None: ...
     @property
     def pragma_extern_map(self) -> builtins.dict[typing.Optional[builtins.str], builtins.list[_quil.instructions.Instruction]]: ...
     @property
@@ -584,8 +623,8 @@ class Program:
     def __eq__(self, other: builtins.object, /) -> builtins.bool: ...
     def __getstate__(self) -> bytes:
         r"""
-        This will raise an error if the program contains any unresolved
-        placeholders. This is because they can't be converted to valid quil,
+        This will raise an error if the program contains any unresolved placeholders.
+        This is because they can't be converted to valid quil,
         nor can they be serialized and deserialized in a consistent way.
         """
     def __iadd__(self, rhs: Program) -> None: ...

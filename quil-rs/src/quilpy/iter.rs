@@ -6,6 +6,112 @@
 //! can be provided to Python users via the [`Sequence`] Python class,
 //! which implements the `Sequence` protocol, so from a Python user's perspective
 //! it behaves much like a `list`, except that it does not provide mutation operations.
+//!
+//! Views come in two flavors, each of which has a constructor for `frozen` vs mutable owner types:
+//!
+//! * *fixed* views ([`SequenceOf::new_fixed`]) hold a static length stored at construction time
+//!   and are appropriate when the collection cannot change length while the view is alive;
+//! * *live* views ([`SequenceOf::new_live`]) look up the collection length on every operation
+//!   and so allow the view to reflect mutation that impact the underlying collection length.
+//!
+//! Note that whether a view should be fixed or live is independent whether the type is frozen:
+//! a [`pyo3::PyClass<Frozen = True>`] _can_ be mutated, if it handles runtime borrow checking.
+//! You must choose between a fixed or live view based on the semantics of the collection exposed.
+//! Furthermore, _fixed_ vs _live_ is only in terms of the collection's length,
+//! as it is up to the provided closure to determine what item to return for a given index.
+//!
+//! ## Runtime Borrow Checking, Frozen `PyClass`es, and Implementation Details
+//!
+//! Much of the views' efficiency comes because they do not clone the underlying collection,
+//! but instead borrow the owner object each time they need to return an item.
+//! Such a borrow will fail at runtime if the owner object is borrowed mutably elsewhere.
+//!
+//! For example, suppose we have this `PyClass`:
+//!
+//! ```rust,ignore
+//! #[pyclass]
+//! struct MyClass {
+//!    data: Vec<i32>,
+//! }
+//!
+//! #[pymethods]
+//! impl MyClass {
+//!     #[new]
+//!     fn new(data: Vec<i32>) -> Self {
+//!         Self { data }
+//!     }
+//!
+//!     #[getter]
+//!     fn data<'py>(slf: &Bound<'py, Self>, py: Python<'py>) -> iter::SequenceOf<i32> {
+//!         iter::SequenceOf::new_fixed(slf, slf.get().data.len(), |obj: &Self, index| {
+//!             Ok(*obj.data.get(index))
+//!         })
+//!     }
+//!
+//!     fn add_values(&mut self, values: Vec<i32>) {
+//!         for (x, y) in self.data.iter_mut().zip(values) {
+//!             *x += y;
+//!         }
+//!     }
+//! }
+//! ```
+//!
+//! Then the following Python code would work just fine:
+//!
+//! ```python
+//! a = MyClass(list(range(10)))
+//! b = MyClass(list(a.data))
+//! b.add_values(a.data)
+//! assert all(bd == 2 * ad for bd, ad in zip(b.data, a.data))
+//! ```
+//!
+//! But this code would fail at runtime indicating that the object is already _mutably_ borrowed:
+//!
+//! ```python
+//! a = MyClass(list(range(10)))
+//! a.add_values(a.data)
+//! ```
+//!
+//! Note that the error would indicate that the object is _mutably_ borrowed!
+//! The `a.data` descriptor _successfully_ constructs and returns the `SequenceOf` view,
+//! and then the `add_values` method _successfully_ mutably borrows `a`,
+//! but when PyO3 attempts to extract the `Vec<i32>`, it calls the iterator's `__next__` method
+//! which dispatches to the `SequenceOf`'s `getitem` closure,
+//! at which point it attempts to (immutably!) borrow `a` again, but fails.
+//!
+//! The code above could be fixed by making `MyClass` `#[pyclass(frozen)]`,
+//! but then the `add_values` method would need to take an immutable reference instead,
+//! and the `data` field would need to be wrapped in something that allows interior mutability.
+//!
+//! Alternatively, it could take a `Bound<'_, Self>` instance and manage the mutable borrow itself;
+//! as written, because the `Vec<i32>` extraction happens before PyO3 delegates to the method body,
+//! it would not attempt to borrow `a` until after the iterator has been dropped.
+//!
+//!
+//! Typically, PyO3 handles this check for us using Python's referencing counting system,
+//! but it allows us to opt-out of this runtime borrow checking using `#[pyclass(frozen)]`,
+//! in which case we cannot get a mutable reference to the data from a Python object instance.
+//! The upshot is that we can reference the data without interacting with the Python interpreter,
+//! and hence can avoid any chance of a runtime borrow check failure.
+//!
+//!
+//!
+//! The different constructors for each flavor are provided for efficiency,
+//! so you only need to choose between fixed vs live based on the semantics of the collection.
+//!
+//! The constructor differences are mostly an optimization around runtime borrow checking,
+//!
+//! The types in this module provide efficient views over collections owned by a Python object,
+//! implementing the `Sequence` protocol in a manner meant to be idiomatic for Python users.
+//!
+//! These types usually must know the current length of the underlying collection.
+//! If the collection length cannot change after the object is constructed,
+//! that length can be captured once at construction time, making view operations more efficient.
+//! Conversely, if the collection can change, the view must re-read the length on each operation,
+//!
+//! at a slight performance cost to that essentially amounts to a vtable indirection.
+//!
+//!
 
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -31,6 +137,9 @@ use pyo3_stub_gen::{
 /// A function that returns an item at a given index.
 type GetItemFn = dyn for<'py> Fn(Python<'py>, usize) -> PyResult<Py<PyAny>> + Send + Sync;
 
+/// A function that returns the current length of a root collection.
+type LenFn = dyn for<'py> Fn(Python<'py>) -> PyResult<usize> + Send + Sync;
+
 pub(crate) fn register_abcs(py: Python<'_>) -> PyResult<()> {
     pyo3::types::PySequence::register::<Sequence>(py)?;
     Ok(())
@@ -48,61 +157,59 @@ impl<R> SequenceOf<R>
 where
     R: for<'py> IntoPyObject<'py> + Send,
 {
-    /// Create a new `SequenceOf` that provides data owned by an immutable `obj` using a closure.
-    pub(crate) fn new<T, F>(obj: Bound<'_, T>, len: usize, getitem: F) -> Self
+    /// Create a new fixed `SequenceOf` over data owned by an Python object.
+    ///
+    /// The given `len` is used as the sequence length.
+    /// Use [`SequenceOf::new_live`] if the sequence length can change.
+    pub(crate) fn new_fixed<T, F>(owner: Bound<'_, T>, len: usize, getitem: F) -> Self
     where
-        T: PyClass<Frozen = True> + Sync,
+        T: PyClass + Sync,
         F: Fn(&T, usize) -> PyResult<Option<R>> + Send + Sync + 'static,
+        <T as PyClass>::Frozen: BorrowMode,
     {
-        let inner = obj.clone().unbind().into_any();
-
-        let obj = obj.unbind();
-        let getitem: Arc<GetItemFn> = Arc::new(move |py: Python<'_>, index| {
-            getitem(obj.get(), index)?
-                .ok_or_else(|| PyIndexError::new_err("index inconsistent with sequence length"))
+        let obj = owner.clone().unbind();
+        let getitem = Arc::new(move |py: Python<'_>, index| {
+            <T::Frozen as BorrowMode>::with(py, &obj, |obj| getitem(obj, index))??
+                .ok_or_else(|| PyIndexError::new_err(format!("failed to get item at {index}")))
                 .and_then(|r| r.into_py_any(py))
         });
 
-        let sequence = Sequence {
-            inner,
-            getitem,
-            start: 0,
-            step: 1,
-            len,
-        };
-
-        Self {
-            sequence,
-            result_type: PhantomData,
-        }
+        Self::from_parts(owner.unbind().into_any(), getitem, Len::new_fixed(len))
     }
 
-    /// Create a new `SequenceOf` that provides data owned by a mutable `obj` using a closure.
-    pub(crate) fn new_mut<T, F>(obj: Bound<'_, T>, len: usize, getitem: F) -> Self
+    /// Create a new live `SequenceOf` over data owned by a Python object.
+    ///
+    /// `len` is called on every operation to get the current length of the underlying data.
+    pub(crate) fn new_live<T, F, L>(owner: Bound<'_, T>, len: L, getitem: F) -> Self
     where
-        T: PyClass<Frozen = False> + Sync,
+        T: PyClass + Sync,
         F: Fn(&T, usize) -> PyResult<Option<R>> + Send + Sync + 'static,
+        L: Fn(&T) -> usize + Send + Sync + 'static,
+        <T as PyClass>::Frozen: BorrowMode,
     {
-        let inner = obj.clone().unbind().into_any();
-
-        let obj = obj.unbind();
-        let getitem: Arc<GetItemFn> = Arc::new(move |py: Python<'_>, index| {
-            let obj = obj.bind(py).try_borrow()?;
-            getitem(&obj, index)?
-                .ok_or_else(|| PyIndexError::new_err("index inconsistent with sequence length"))
+        let obj = owner.clone().unbind();
+        let getitem = Arc::new(move |py: Python<'_>, index| {
+            <T::Frozen as BorrowMode>::with(py, &obj, |obj| getitem(obj, index))??
+                .ok_or_else(|| PyIndexError::new_err(format!("failed to get item at {index}")))
                 .and_then(|r| r.into_py_any(py))
         });
 
-        let sequence = Sequence {
-            inner,
+        Self::from_parts(
+            owner.clone().unbind().into_any(),
             getitem,
-            start: 0,
-            step: 1,
-            len,
-        };
+            Len::new_live(owner.unbind(), len),
+        )
+    }
 
+    fn from_parts(inner: Py<PyAny>, getitem: Arc<GetItemFn>, len: Len) -> Self {
         Self {
-            sequence,
+            sequence: Sequence {
+                inner,
+                getitem,
+                start: 0,
+                step: 1,
+                len,
+            },
             result_type: PhantomData,
         }
     }
@@ -118,6 +225,61 @@ where
             reverse: false,
         }
     }
+}
+
+/// Where a [`Sequence`] gets its length.
+///
+/// See the module documentation for a discussion of the tradeoffs between fixed and live views.
+#[derive(Clone)]
+enum Len {
+    /// The length of the view, fixed at construction.
+    Fixed(usize),
+    /// The length is derived from the root collection's current length.
+    Live {
+        /// Returns the root collection's current length.
+        root: Arc<LenFn>,
+        /// An upper bound on the view's length, for views whose end was fixed when sliced.
+        /// `None` means the view extends to the end of the root collection.
+        count: Option<usize>,
+    },
+}
+
+impl Len {
+    /// Create a new [`Len::Fixed`] with the given length.
+    ///
+    /// This is appropriate for views over collections that cannot change while the view is alive.
+    fn new_fixed(len: usize) -> Self {
+        Len::Fixed(len)
+    }
+
+    /// Create a new [`Len::Live`] that uses the given `len` function
+    /// to get the collection length using a reference to the Python owner.
+    fn new_live<T, L>(obj: Py<T>, len: L) -> Self
+    where
+        T: PyClass + Sync,
+        L: Fn(&T) -> usize + Send + Sync + 'static,
+        <T as PyClass>::Frozen: BorrowMode,
+    {
+        Len::Live {
+            root: Arc::new(move |py: Python<'_>| {
+                <T::Frozen as BorrowMode>::with(py, &obj, |obj| len(obj))
+            }),
+            count: None,
+        }
+    }
+}
+
+/// The number of items in the view `root[start::step]` (bounded by `count`)
+/// of a root collection with `root_len` items.
+fn live_len(root_len: usize, start: usize, step: isize, count: Option<usize>) -> usize {
+    let available = if start >= root_len {
+        0
+    } else if step > 0 {
+        (root_len - 1 - start) / step.unsigned_abs() + 1
+    } else {
+        start / step.unsigned_abs() + 1
+    };
+    count.map_or(available, |count| count.min(available))
 }
 
 /// Send [`SequenceOf`] to Python by dropping the generic parameters.
@@ -263,11 +425,12 @@ pub(crate) struct Sequence {
     start: usize,
     /// This view's stride over the root sequence, i.e. `self[i]` is `getitem(start + i * step)`.
     step: isize,
-    /// The length of the underlying sequence.
+    /// The length of this view.
     ///
-    /// Note that this implies the underlying sequence length should not change
+    /// For [`Len::Fixed`] views, the underlying sequence length must not change
     /// while the `SequenceOf` is alive; doing so is not unsafe, but it is a logic error.
-    len: usize,
+    /// [`Len::Live`] views re-read the underlying length on each operation.
+    len: Len,
 }
 
 impl Sequence {
@@ -278,7 +441,15 @@ impl Sequence {
             getitem: Arc::clone(&self.getitem),
             start: self.start,
             step: self.step,
-            len: self.len,
+            len: self.len.clone(),
+        }
+    }
+
+    /// The current number of items in this view.
+    fn len(&self, py: Python<'_>) -> PyResult<usize> {
+        match &self.len {
+            Len::Fixed(len) => Ok(*len),
+            Len::Live { root, count } => Ok(live_len(root(py)?, self.start, self.step, *count)),
         }
     }
 
@@ -301,6 +472,7 @@ impl Sequence {
         start: usize,
         step: isize,
         len: usize,
+        open_ended: bool,
     ) -> PyResult<Sequence> {
         let composed_start = resolve_affine(self.start, self.step, start)?;
         let composed_step = self
@@ -313,16 +485,26 @@ impl Sequence {
             getitem: Arc::clone(&self.getitem),
             start: composed_start,
             step: composed_step,
-            len,
+            len: match &self.len {
+                Len::Fixed(_) => Len::Fixed(len),
+                Len::Live { root, count } => Len::Live {
+                    root: Arc::clone(root),
+                    // An open-ended slice of an open-ended view keeps growing with the root;
+                    // otherwise the end was fixed by the slice.
+                    count: (!(open_ended && count.is_none() && step > 0)).then_some(len),
+                },
+            },
         })
     }
 
-    fn iterator(&self, py: Python<'_>, reverse: bool) -> SequenceIterator {
-        SequenceIterator {
+    fn iterator(&self, py: Python<'_>, reverse: bool) -> PyResult<SequenceIterator> {
+        // Forward iterators count items consumed; reverse iterators count items remaining.
+        let position = if reverse { self.len(py)? } else { 0 };
+        Ok(SequenceIterator {
             sequence: self.clone_ref(py),
-            position: 0,
+            position,
             reverse,
-        }
+        })
     }
 }
 
@@ -330,12 +512,12 @@ impl Sequence {
 #[cfg_attr(feature = "stubs", gen_stub_pymethods)]
 #[pymethods]
 impl Sequence {
-    fn __len__(&self) -> usize {
-        self.len
+    fn __len__(&self, py: Python<'_>) -> PyResult<usize> {
+        self.len(py)
     }
 
-    fn __length_hint__(&self) -> usize {
-        self.len
+    fn __length_hint__(&self, py: Python<'_>) -> usize {
+        self.len(py).unwrap_or(0)
     }
 
     fn __getitem__<'py>(
@@ -345,12 +527,12 @@ impl Sequence {
     ) -> PyResult<GetItemValue<Py<PyAny>>> {
         match index {
             GetItemIndex::Int(index) => {
-                let index = resolve_index(index, self.len)?;
+                let index = resolve_index(index, self.len(py)?)?;
                 self.getitem_at(py, index).map(GetItemValue::One)
             }
 
             GetItemIndex::Slice(slice) => {
-                let len = isize::try_from(self.len)
+                let len = isize::try_from(self.len(py)?)
                     .map_err(|_| PyValueError::new_err("sequence too long to slice"))?;
                 let PySliceIndices {
                     start,
@@ -359,14 +541,15 @@ impl Sequence {
                     ..
                 } = slice.indices(len)?;
 
-                let view = self.slice_view(py, start as usize, step, slicelength)?;
+                let open_ended = slice.getattr("stop")?.is_none();
+                let view = self.slice_view(py, start as usize, step, slicelength, open_ended)?;
                 Ok(GetItemValue::Many(view))
             }
         }
     }
 
     fn __contains__(&self, py: Python<'_>, value: Bound<'_, PyAny>) -> PyResult<bool> {
-        for index in 0..self.len {
+        for index in 0..self.len(py)? {
             if self.getitem_at(py, index)?.bind(py).eq(&value)? {
                 return Ok(true);
             }
@@ -387,7 +570,7 @@ impl Sequence {
         start: isize,
         stop: Option<isize>,
     ) -> PyResult<usize> {
-        let (start, stop) = resolve_range(start, stop, self.len);
+        let (start, stop) = resolve_range(start, stop, self.len(py)?);
         for index in start..stop {
             if self.getitem_at(py, index)?.bind(py).eq(&value)? {
                 return Ok(index);
@@ -401,7 +584,7 @@ impl Sequence {
     /// Part of the `collections.abc.Sequence` interface.
     fn count(&self, py: Python<'_>, value: Bound<'_, PyAny>) -> PyResult<usize> {
         let mut count = 0;
-        for index in 0..self.len {
+        for index in 0..self.len(py)? {
             if self.getitem_at(py, index)?.bind(py).eq(&value)? {
                 count += 1;
             }
@@ -413,10 +596,11 @@ impl Sequence {
         let Ok(other_len) = other.len() else {
             return Ok(false);
         };
-        if other_len != self.len {
+        let len = self.len(py)?;
+        if other_len != len {
             return Ok(false);
         }
-        for index in 0..self.len {
+        for index in 0..len {
             let Ok(other_item) = other.get_item(index) else {
                 return Ok(false);
             };
@@ -428,18 +612,19 @@ impl Sequence {
     }
 
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
-        let mut items = Vec::with_capacity(self.len);
-        for index in 0..self.len {
+        let len = self.len(py)?;
+        let mut items = Vec::with_capacity(len);
+        for index in 0..len {
             items.push(self.getitem_at(py, index)?.bind(py).repr()?.to_string());
         }
         Ok(format!("[{}]", items.join(", ")))
     }
 
-    fn __iter__<'py>(slf: &Bound<'py, Self>, py: Python<'py>) -> SequenceIterator {
+    fn __iter__<'py>(slf: &Bound<'py, Self>, py: Python<'py>) -> PyResult<SequenceIterator> {
         slf.get().iterator(py, false)
     }
 
-    fn __reversed__<'py>(slf: &Bound<'py, Self>, py: Python<'py>) -> SequenceIterator {
+    fn __reversed__<'py>(slf: &Bound<'py, Self>, py: Python<'py>) -> PyResult<SequenceIterator> {
         slf.get().iterator(py, true)
     }
 
@@ -468,7 +653,7 @@ where
         F: Fn(&T, usize) -> PyResult<Option<R>> + Send + Sync + 'static,
     {
         Self {
-            inner: SequenceOf::new(obj, len, getitem).into_iterator(),
+            inner: SequenceOf::new_fixed(obj, len, getitem).into_iterator(),
             return_type: PhantomData,
         }
     }
@@ -540,30 +725,78 @@ pub(crate) struct SequenceIterator {
 #[pymethods]
 impl SequenceIterator {
     fn __next__(&mut self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        if self.position >= self.sequence.len {
-            return Err(PyStopIteration::new_err(()));
-        }
+        let len = self.sequence.len(py)?;
         let index = if self.reverse {
-            self.sequence.len - 1 - self.position
-        } else {
+            // If the sequence shrank, the iterator is exhausted, as for a `list`.
+            if self.position == 0 || self.position > len {
+                self.position = 0;
+                return Err(PyStopIteration::new_err(()));
+            }
+            self.position -= 1;
             self.position
+        } else {
+            if self.position >= len {
+                return Err(PyStopIteration::new_err(()));
+            }
+            self.position += 1;
+            self.position - 1
         };
-        self.position += 1;
-        let parent_index = resolve_affine(self.sequence.start, self.sequence.step, index)?;
-        (self.sequence.getitem)(py, parent_index)
+        self.sequence.getitem_at(py, index)
     }
 
     fn __iter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
         slf
     }
 
-    fn __length_hint__(&self) -> usize {
-        self.sequence.len.saturating_sub(self.position)
+    fn __length_hint__(&self, py: Python<'_>) -> usize {
+        let len = self.sequence.len(py).unwrap_or(0);
+        if self.reverse {
+            self.position.min(len)
+        } else {
+            len.saturating_sub(self.position)
+        }
     }
 
     #[gen_stub(skip)]
     fn __traverse__(&self, visit: ::pyo3::PyVisit<'_>) -> Result<(), ::pyo3::PyTraverseError> {
         visit.call(&self.sequence.inner)
+    }
+}
+
+/// Type-trickery to allow specialization of `SequenceOf`/`IteratorOf`
+/// for frozen vs. mutable owners.
+#[doc(hidden)]
+pub(crate) trait BorrowMode {
+    /// Run `f` on a shared reference to some Python-owened data,
+    /// using runtime borrowing if needed.
+    fn with<T: PyClass<Frozen = Self> + Sync, R>(
+        py: Python<'_>,
+        obj: &Py<T>,
+        f: impl Fn(&T) -> R,
+    ) -> PyResult<R>;
+}
+
+/// When a [`PyClass`] is frozen, we can use `obj.get()`
+/// to avoid runtime borrow checking and interaction with the Python interpreter.
+impl BorrowMode for True {
+    fn with<T: PyClass<Frozen = Self> + Sync, R>(
+        _py: Python<'_>,
+        obj: &Py<T>,
+        f: impl Fn(&T) -> R,
+    ) -> PyResult<R> {
+        Ok(f(obj.get()))
+    }
+}
+
+/// When a [`PyClass`] is mutable, we must use `obj.bind(py).try_borrow()`,
+/// with the possibility of a runtime borrow error if the object is already mutably borrowed.
+impl BorrowMode for False {
+    fn with<T: PyClass<Frozen = Self>, R>(
+        py: Python<'_>,
+        obj: &Py<T>,
+        f: impl Fn(&T) -> R,
+    ) -> PyResult<R> {
+        Ok(f(&*obj.bind(py).try_borrow()?))
     }
 }
 
@@ -654,7 +887,7 @@ mod tests {
     fn make_sequence(py: Python<'_>, data: Vec<i64>) -> Bound<'_, Sequence> {
         let len = data.len();
         let owner = Bound::new(py, FrozenOwner { data }).unwrap();
-        SequenceOf::new(owner, len, |owner: &FrozenOwner, index| {
+        SequenceOf::new_fixed(owner, len, |owner: &FrozenOwner, index| {
             Ok(owner.data.get(index).copied())
         })
         .into_pyobject(py)
@@ -669,7 +902,7 @@ mod tests {
     /// Collect a (possibly sliced) `Sequence` by indexing `0..len`, for comparison against
     /// the equivalent plain `Vec` slice.
     fn collect(py: Python<'_>, seq: &Bound<'_, Sequence>) -> Vec<i64> {
-        let len = seq.borrow().len;
+        let len = seq.borrow().len(py).unwrap();
         (0..len)
             .map(|i| {
                 let GetItemValue::One(value) = seq
@@ -705,7 +938,7 @@ mod tests {
         Python::initialize();
         Python::attach(|py| {
             let seq = make_sequence(py, vec![10, 20, 30, 40, 50]);
-            assert_eq!(seq.borrow().__len__(), 5);
+            assert_eq!(seq.borrow().__len__(py).unwrap(), 5);
             assert_eq!(collect(py, &seq), vec![10, 20, 30, 40, 50]);
 
             let GetItemValue::One(last) =
@@ -863,7 +1096,7 @@ mod tests {
         Python::attach(|py| {
             let seq = make_sequence(py, vec![1, 2, 3]);
 
-            let mut iterator = Sequence::__iter__(&seq, py);
+            let mut iterator = Sequence::__iter__(&seq, py).unwrap();
             let mut collected = Vec::new();
             while let Ok(value) = iterator.__next__(py) {
                 collected.push(as_i64(py, &value));
@@ -873,7 +1106,7 @@ mod tests {
             assert!(iterator.__next__(py).is_err());
 
             // A fresh call to `__iter__` must produce an independent, fully-reset iterator.
-            let mut second = Sequence::__iter__(&seq, py);
+            let mut second = Sequence::__iter__(&seq, py).unwrap();
             assert_eq!(as_i64(py, &second.__next__(py).unwrap()), 1);
         });
     }
@@ -883,7 +1116,7 @@ mod tests {
         Python::initialize();
         Python::attach(|py| {
             let seq = make_sequence(py, vec![1, 2, 3]);
-            let mut iterator = Sequence::__reversed__(&seq, py);
+            let mut iterator = Sequence::__reversed__(&seq, py).unwrap();
             let mut collected = Vec::new();
             while let Ok(value) = iterator.__next__(py) {
                 collected.push(as_i64(py, &value));
@@ -924,13 +1157,111 @@ mod tests {
             let len = data.len();
             let owner = Bound::new(py, MutOwner { data }).unwrap();
             let seq: Bound<'_, Sequence> =
-                SequenceOf::new_mut(owner, len, |owner: &MutOwner, index| {
+                SequenceOf::new_fixed(owner, len, |owner: &MutOwner, index| {
                     Ok(owner.data.get(index).copied())
                 })
                 .into_pyobject(py)
                 .unwrap();
 
             assert_eq!(collect(py, &seq), vec![7, 8, 9]);
+        });
+    }
+
+    /// Build a live `Sequence` over a `MutOwner`, returning the owner so tests can mutate it.
+    fn make_live(py: Python<'_>, data: Vec<i64>) -> (Bound<'_, MutOwner>, Bound<'_, Sequence>) {
+        let owner = Bound::new(py, MutOwner { data }).unwrap();
+        let seq = SequenceOf::new_live(
+            owner.clone(),
+            |owner: &MutOwner| owner.data.len(),
+            |owner: &MutOwner, index| Ok(owner.data.get(index).copied()),
+        )
+        .into_pyobject(py)
+        .unwrap();
+        (owner, seq)
+    }
+
+    fn open_slice<'py>(
+        py: Python<'py>,
+        seq: &Bound<'py, Sequence>,
+        start: isize,
+    ) -> Bound<'py, Sequence> {
+        // `PySlice::new` always sets an explicit stop, so build `start:` via Python.
+        let slice = py
+            .import("builtins")
+            .unwrap()
+            .getattr("slice")
+            .unwrap()
+            .call1((start, py.None()))
+            .unwrap()
+            .cast_into::<PySlice>()
+            .unwrap();
+        match seq
+            .borrow()
+            .__getitem__(py, GetItemIndex::Slice(slice))
+            .unwrap()
+        {
+            GetItemValue::Many(sub) => sub.into_pyobject(py).unwrap(),
+            GetItemValue::One(_) => panic!("slicing must return `GetItemValue::Many`"),
+        }
+    }
+
+    #[test]
+    fn live_view_tracks_growth_and_shrinkage() {
+        Python::initialize();
+        Python::attach(|py| {
+            let (owner, seq) = make_live(py, vec![1, 2, 3]);
+            assert_eq!(seq.borrow().__len__(py).unwrap(), 3);
+
+            owner.borrow_mut().data.push(4);
+            assert_eq!(collect(py, &seq), vec![1, 2, 3, 4]);
+
+            owner.borrow_mut().data.truncate(2);
+            assert_eq!(collect(py, &seq), vec![1, 2]);
+            assert!(seq.borrow().__getitem__(py, GetItemIndex::Int(2)).is_err());
+        });
+    }
+
+    #[test]
+    fn live_slices_follow_the_root() {
+        Python::initialize();
+        Python::attach(|py| {
+            let (owner, seq) = make_live(py, vec![0, 1, 2, 3, 4]);
+            let bounded = slice(py, &seq, 1, 4, 1);
+            let open = open_slice(py, &seq, 1);
+            let reversed = slice(py, &seq, 4, isize::MIN, -1);
+            assert_eq!(collect(py, &bounded), vec![1, 2, 3]);
+            assert_eq!(collect(py, &open), vec![1, 2, 3, 4]);
+
+            // Growth extends only the open-ended slice.
+            owner.borrow_mut().data.extend([5, 6]);
+            assert_eq!(collect(py, &bounded), vec![1, 2, 3]);
+            assert_eq!(collect(py, &open), vec![1, 2, 3, 4, 5, 6]);
+            assert_eq!(collect(py, &reversed), vec![4, 3, 2, 1, 0]);
+
+            // Shrinkage truncates every slice rather than erroring.
+            owner.borrow_mut().data.truncate(2);
+            assert_eq!(collect(py, &bounded), vec![1]);
+            assert_eq!(collect(py, &open), vec![1]);
+            assert!(collect(py, &reversed).is_empty());
+        });
+    }
+
+    #[test]
+    fn live_iterators_see_mutation() {
+        Python::initialize();
+        Python::attach(|py| {
+            let (owner, seq) = make_live(py, vec![1, 2]);
+            let mut forward = Sequence::__iter__(&seq, py).unwrap();
+            assert_eq!(as_i64(py, &forward.__next__(py).unwrap()), 1);
+            owner.borrow_mut().data.push(3);
+            assert_eq!(as_i64(py, &forward.__next__(py).unwrap()), 2);
+            assert_eq!(as_i64(py, &forward.__next__(py).unwrap()), 3);
+            assert!(forward.__next__(py).is_err());
+
+            let mut backward = Sequence::__reversed__(&seq, py).unwrap();
+            assert_eq!(as_i64(py, &backward.__next__(py).unwrap()), 3);
+            owner.borrow_mut().data.truncate(1);
+            assert!(backward.__next__(py).is_err());
         });
     }
 }
