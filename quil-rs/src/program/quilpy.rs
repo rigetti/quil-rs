@@ -137,7 +137,7 @@ impl Program {
         self.waveforms.clone()
     }
 
-    #[setter]
+    #[setter(waveforms)]
     fn set_waveforms(
         &mut self,
         #[gen_stub(override_type(
@@ -146,6 +146,8 @@ impl Program {
         ))]
         waveforms: IndexMap<String, Waveform>,
     ) {
+        // Note: at present, adding/removing waveforms does not otherwise impact instructions,
+        // but if that changes, we should route modifications through `Program::add_instruction`.
         self.waveforms = waveforms;
     }
 
@@ -160,6 +162,18 @@ impl Program {
             |program| program.instructions.len(),
             |program, index| Ok(program.instructions.get(index).cloned()),
         )
+    }
+
+    #[setter(instructions)]
+    fn set_instructions(
+        // See py_add_instruction for why we don't use `&mut self` here.
+        slf: Bound<'_, Self>,
+        instructions: Seq2<AnyInstruction, Instruction>,
+    ) -> PyResult<()> {
+        let mut program = slf.try_borrow_mut()?;
+        program.instructions.clear();
+        program.add_instructions(instructions);
+        Ok(())
     }
 
     /// This is an alternative alias for `instructions`.
@@ -355,20 +369,22 @@ impl Program {
 
     /// Add one or more instructions to the end of the program.
     #[pyo3(name = "add_instructions", signature = (instructions, *more))]
-    fn py_add_instructions(
+    fn py_add_instructions<'py>(
         // This manages borrowing itself so that `pgm.add_instructions(pgm.instructions)` works;
         // if we used `&mut self`, `pgm` is mutably borrowed before `instructions` is extracted,
         // and so an attempt to (immutably) borrow `pgm.instructions` would cause a borrow error.
-        slf: &Bound<'_, Self>,
+        slf: &Bound<'py, Self>,
         instructions: OneOrMore<AnyInstruction, Instruction>,
         more: Seq2<AnyInstruction, Instruction>,
     ) -> PyResult<()> {
-        // If iterating over instructions does not require borrowing the program,
-        // we can keep the mutable borrow of the program for the entire iteration.
-        // If we encounter a borrow error, we instead iterate of the
-        // first we check if sequence length is small, and if so, collect them into a `Vec`,
-        // since we can trade some memory for all the borrow checking overhead.
-        // If the list looks long
+        // At the moment, has `Seq2`/`OneOrMore` have done their extractions,
+        // so there's no danger that iterating over `instructions` conflicts with borrowing `slf`
+        // (though as usual, it's possible `slf` is borrowed elsewhere).
+        // Consequently, at this point we can simply iterate the instructions and add them.
+        //
+        // Hypothetically, we could use a different implementation or type for those parameters
+        // to have a delayed extraction method, mainly to be more memory efficient,
+        // though at the cost of a more complex implementation to handle the borrow errors.
         let mut program = slf.try_borrow_mut()?;
         instructions
             .into_iter()

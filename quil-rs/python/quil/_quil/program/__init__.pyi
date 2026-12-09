@@ -457,12 +457,6 @@ class Program:
     also the "headers" used to describe and manipulate those instructions, such as calibrations
     and frame definitions.
     
-    # For Rust Users
-    
-    For Rust users, many of this struct's properties are `pub` to provide easy read access,
-    but in general, you should treat these properties as read-only to avoid logical bugs.
-    Use methods such as [`Program::add_instruction`] to ensure the `Program` remains in a valid state.
-    
     # For Python Users
     
     The `quil.program` module contains classes for constructing and representing a Quil program.
@@ -600,7 +594,23 @@ class Program:
         This is an alternative alias for `instructions`.
         """
     @property
+    def calibrations(self) -> CalibrationSet: ...
+    @calibrations.setter
+    def calibrations(self, value: CalibrationSet) -> None: ...
+    @property
+    def circuits(self) -> builtins.dict[builtins.str, instructions.CircuitDefinition]: ...
+    @circuits.setter
+    def circuits(self, value: typing.Mapping[builtins.str, instructions.CircuitDefinition]) -> None: ...
+    @property
     def declarations(self) -> builtins.dict[builtins.str, instructions.Declaration]: ...
+    @property
+    def frames(self) -> FrameSet: ...
+    @frames.setter
+    def frames(self, value: FrameSet) -> None: ...
+    @property
+    def gate_definitions(self) -> builtins.dict[builtins.str, instructions.GateDefinition]: ...
+    @gate_definitions.setter
+    def gate_definitions(self, value: typing.Mapping[builtins.str, instructions.GateDefinition]) -> None: ...
     @property
     def instructions(self) -> collections.abc.Sequence[instructions.Instruction]:
         r"""
@@ -611,6 +621,10 @@ class Program:
         """
     @instructions.setter
     def instructions(self, value: typing.Sequence[_quil.instructions.Instruction]) -> None: ...
+    @property
+    def memory_regions(self) -> builtins.dict[builtins.str, MemoryRegion]: ...
+    @memory_regions.setter
+    def memory_regions(self, value: typing.Mapping[builtins.str, MemoryRegion]) -> None: ...
     @property
     def pragma_extern_map(self) -> builtins.dict[typing.Optional[builtins.str], builtins.list[_quil.instructions.Instruction]]: ...
     @property

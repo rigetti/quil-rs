@@ -104,7 +104,68 @@ type Result<T> = std::result::Result<T, ProgramError>;
 ///
 /// The `quil.program` module contains classes for constructing and representing a Quil program.
 ///
-/// ## Examples
+/// ## Live Views
+///
+/// This class has several properties to interact with the `Instruction`s that make up a `Program`.
+/// The values returned by these properties are `collections.abc.Sequence`s,
+/// and so acts much the same as would a `list`, supportting `len`, `iter`, and (sub)slicing.
+/// These views are live: they reflect later changes to the `Program`'s instructions,
+/// so you should wrap them in `list()` if you want a snapshot of the instructions at that time.
+///
+/// ### Read-Only Views, Copies, and Mutability
+///
+/// Many of these views are read-only, and you cannot modify the underlying `Program` via them.
+/// In particular, attempting to set the value at an index or to append/extend the sequence
+/// will raise an obvious Python error if the property/sequence is read-only.
+/// Whether a view is read-only is documented on each property itself.
+/// As usual, if the property itself is read-only, attempting to set it will also raise an error.
+///
+/// At present (see implementation notes below), accessing a value at an index or by iterating
+/// returns a **new copy** of the underlying data and **modifications to it will be lost**.
+/// Because most `Instruction` classes are immutable, attempting to do so will raise an error,
+/// but if the class allows mutation, something like `program.foo[3].bar = value`
+/// **modifies a copy** of `program.foo[3]` then discards that copy entirely,
+/// and unfortunately it will not raise an error, since it is technically valid Python code.
+///
+/// If the property itself allows assignment, you may be able to replace the instance,
+/// for example with something like `program.foo[3] = Foo(bar=value, baz=program.foo[3].baz)`.
+///
+/// ### Implementation and Performance Details
+///
+/// Though this Python package strives to hide the "Rust-y" parts of its implementation,
+/// these particular attributes challenge how the two languages work together,
+/// and so it is worth knowing how it works and what the performance implications are.
+/// Note that the implementation details here may change in a future release,
+/// but the general design goals described here are unlikely to change without good reason.
+///
+/// From a performance perspective, the implementation used by these sequences
+/// priorities use-cases that iterate over sequences a single time or only access a single element.
+/// As a consequence, it only materializes Python objects when they are needed,
+/// rather than materializing the entire list of Python objects immediately.
+/// Furthermore, it does not maintain an internal cache of those objects,
+/// but instead generates a new one each time an element is accessed or iterated over.
+/// The result is that these operations are (relatively) cheap in both time and memory:
+///
+/// - Length: `len(pgm.instructions)`
+/// - Slicing: `pgm.instructions[2:5]`
+/// - Subslicing: `pgm.instructions[::2][::3]`
+/// - Indexed Access: `pgm.instructions[3]`
+/// - Iteration: `for inst in program.instructions: ...`
+/// - Reverse Iteration: `reversed(pgm.instructions)` or `pgm.instructions[::-1]`
+///
+/// These priorities were chosen because they match the most common use-cases and access patterns,
+/// but the trade off is that repeatedly accessing the same element or iterating the same sequence
+/// is less efficient than it could be if the implementation cached the generated Python objects.
+/// It also means that `pgm.instructions[3] is pgm.instructions[3]` is always `False`
+/// and that modifying a value returned this way modifies the copy, not the underlying data.
+///
+/// The good news is that if your use-case _does_ require repeatedly iterating over the same list
+/// or accessing the same element multiple times, you can easily mitigate the performance cost
+/// by simply assigning the first access (or `list(pgm.foo)` to a variable and using it thereafter.
+/// Note that this will require more memory to create the full list of Python objects,
+/// so you should benchmark this to see if it is worth the trade-off for your use-case.
+///
+/// ## Program Examples
 ///
 /// ### Source Mapping for Calibration Expansion
 ///
@@ -192,8 +253,7 @@ pub struct Program {
     pub circuits: IndexMap<String, CircuitDefinition>,
     // This has a manually defined getter in the Python bindings, returning a `Sequence`
     // view rather than cloning into a `list`.
-    #[pyo3(set)]
-    instructions: Vec<Instruction>,
+    pub(crate) instructions: Vec<Instruction>,
     // private field used for caching operations
     #[pyo3(get)]
     pub(crate) used_qubits: HashSet<Qubit>,
