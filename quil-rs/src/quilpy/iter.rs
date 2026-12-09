@@ -110,29 +110,22 @@
 //! Conversely, if the collection can change, the view must re-read the length on each operation,
 //!
 //! at a slight performance cost to that essentially amounts to a vtable indirection.
-//!
-//!
 
 use std::marker::PhantomData;
+use std::ops::Range;
 use std::sync::Arc;
 
 use pyo3::{
-    exceptions::{PyIndexError, PyStopIteration, PyValueError},
+    conversion::FromPyObjectOwned,
+    exceptions::{PyIndexError, PyRuntimeError, PyStopIteration, PyValueError},
     prelude::*,
     pyclass::boolean_struct::{False, True},
     types::{PySlice, PySliceIndices},
-    IntoPyObjectExt, PyClass,
+    IntoPyObjectExt, PyClass, PyClassInitializer,
 };
 
 #[cfg(feature = "stubs")]
-use pyo3::types::PyIterator;
-
-#[cfg(feature = "stubs")]
-use pyo3_stub_gen::{
-    derive::{gen_stub_pyclass, gen_stub_pymethods},
-    runtime::PyRuntimeType,
-    PyStubType, TypeInfo,
-};
+use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 
 /// A function that returns an item at a given index.
 type GetItemFn = dyn for<'py> Fn(Python<'py>, usize) -> PyResult<Py<PyAny>> + Send + Sync;
@@ -142,6 +135,9 @@ type LenFn = dyn for<'py> Fn(Python<'py>) -> PyResult<usize> + Send + Sync;
 
 pub(crate) fn register_abcs(py: Python<'_>) -> PyResult<()> {
     pyo3::types::PySequence::register::<Sequence>(py)?;
+    py.import("collections.abc")?
+        .getattr("MutableSequence")?
+        .call_method1("register", (py.get_type::<MutableSequence>(),))?;
     Ok(())
 }
 
@@ -297,9 +293,24 @@ where
 }
 
 #[cfg(feature = "stubs")]
-impl<R: PyStubType> PyStubType for SequenceOf<R> {
-    fn type_output() -> TypeInfo {
-        // Use the logic of `list_of`, but replace it with `collections.abc.Sequence`.
+mod stubs {
+    use super::{
+        GetItemIndex, GetItemValue, IteratorOf, MutableSequence, MutableSequenceOf, SequenceOf,
+    };
+
+    use pyo3::{
+        prelude::*,
+        types::{PyIterator, PySlice},
+    };
+
+    use pyo3_stub_gen::{runtime::PyRuntimeType, PyStubType, TypeInfo};
+
+    /// Helper method to generate `TypeInfo` for `SequenceOf` and `MutableSequenceOf`.
+    ///
+    /// The value of `abc` is the ABC type used in the name,
+    /// for example `"Sequence"` or `"MutableSequence"`.
+    fn sequence_type_info<R: PyStubType>(abc: &str) -> TypeInfo {
+        // Use the logic of `list_of`, but replace it with `collections.abc.{Mutable}Sequence`.
         let TypeInfo {
             name: _,
             source_module,
@@ -318,19 +329,56 @@ impl<R: PyStubType> PyStubType for SequenceOf<R> {
         import.insert("collections.abc".into());
 
         TypeInfo {
-            name: format!("collections.abc.Sequence[{}]", inner.name),
+            name: format!("collections.abc.{abc}[{}]", inner.name),
             source_module,
             import,
             type_refs,
         }
     }
-}
 
-#[cfg(feature = "stubs")]
-impl<R: PyRuntimeType> PyRuntimeType for SequenceOf<R> {
-    fn runtime_type_object(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
-        Ok(py.get_type::<PyIterator>().into_any())
+    impl<R: PyStubType> PyStubType for SequenceOf<R> {
+        fn type_output() -> TypeInfo {
+            sequence_type_info::<R>("Sequence")
+        }
     }
+
+    impl<R: PyStubType, I> PyStubType for MutableSequenceOf<R, I> {
+        fn type_output() -> TypeInfo {
+            sequence_type_info::<R>("MutableSequence")
+        }
+    }
+
+    impl<R: PyStubType> PyStubType for IteratorOf<R> {
+        fn type_output() -> TypeInfo {
+            sequence_type_info::<R>("Iterator")
+        }
+    }
+
+    impl<R: PyRuntimeType> PyRuntimeType for SequenceOf<R> {
+        fn runtime_type_object(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+            Ok(py.get_type::<PyIterator>().into_any())
+        }
+    }
+
+    impl<R: PyRuntimeType, I> PyRuntimeType for MutableSequenceOf<R, I> {
+        fn runtime_type_object(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+            Ok(py.get_type::<MutableSequence>().into_any())
+        }
+    }
+
+    impl<T: PyStubType> PyStubType for GetItemValue<T> {
+        fn type_output() -> TypeInfo {
+            <T as PyStubType>::type_output() | <SequenceOf<T> as PyStubType>::type_output()
+        }
+    }
+
+    impl<R: PyRuntimeType> PyRuntimeType for IteratorOf<R> {
+        fn runtime_type_object(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+            Ok(py.get_type::<PyIterator>().into_any())
+        }
+    }
+
+    pyo3_stub_gen::impl_stub_type!(GetItemIndex<'_> = isize | PySlice);
 }
 
 /// An index or slice passed to `Sequence.__getitem__`.
@@ -349,16 +397,6 @@ enum GetItemValue<T> {
     One(T),
     Many(Sequence),
 }
-
-#[cfg(feature = "stubs")]
-impl<T: PyStubType> PyStubType for GetItemValue<T> {
-    fn type_output() -> TypeInfo {
-        <T as PyStubType>::type_output() | <SequenceOf<T> as PyStubType>::type_output()
-    }
-}
-
-#[cfg(feature = "stubs")]
-pyo3_stub_gen::impl_stub_type!(GetItemIndex<'_> = isize | PySlice);
 
 /// Resolve a (possibly negative) Python index against a sequence of length `len`,
 /// following the usual Python convention that negative indices count from the end.
@@ -412,7 +450,7 @@ fn resolve_affine(start: usize, step: isize, i: usize) -> PyResult<usize> {
 /// This is an internal class not intended for direct construction by Python users.
 /// Some classes in `quil` return this type to provide idiomatic and optimized data access.
 #[cfg_attr(feature = "stubs", gen_stub_pyclass)]
-#[pyo3::pyclass(module = "quil._quil", name = "_Sequence", frozen)]
+#[pyo3::pyclass(module = "quil._quil", name = "_Sequence", frozen, subclass)]
 pub(crate) struct Sequence {
     /// A reference to a Python object that owns sequence data.
     ///
@@ -672,43 +710,6 @@ where
     }
 }
 
-#[cfg(feature = "stubs")]
-impl<R: PyStubType> PyStubType for IteratorOf<R> {
-    fn type_output() -> TypeInfo {
-        // Use the logic of `list_of`, but replace it with `collections.abc.Iterator`.
-        let TypeInfo {
-            name: _,
-            source_module,
-            mut import,
-            type_refs,
-        } = TypeInfo::list_of::<R>();
-
-        let inner = <R as PyStubType>::type_output();
-
-        // `list_of` automatically adds `builtins`, so we should remove it,
-        // unless it were already in the original `inner` imports.
-        let builtins = "builtins".into();
-        if !inner.import.contains(&builtins) {
-            import.remove(&builtins);
-        }
-        import.insert("collections.abc".into());
-
-        TypeInfo {
-            name: format!("collections.abc.Iterator[{}]", inner.name),
-            source_module,
-            import,
-            type_refs,
-        }
-    }
-}
-
-#[cfg(feature = "stubs")]
-impl<R: PyRuntimeType> PyRuntimeType for IteratorOf<R> {
-    fn runtime_type_object(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
-        Ok(py.get_type::<PyIterator>().into_any())
-    }
-}
-
 /// A standalone, single-pass iterator handed back by `Sequence.__iter__`/`Sequence.__reversed__`.
 ///
 /// This is an internal class not intended for direct construction by Python users.
@@ -760,6 +761,304 @@ impl SequenceIterator {
     #[gen_stub(skip)]
     fn __traverse__(&self, visit: ::pyo3::PyVisit<'_>) -> Result<(), ::pyo3::PyTraverseError> {
         visit.call(&self.sequence.inner)
+    }
+}
+
+/// A function that replaces the items in a range of the root collection with new items.
+///
+/// Items are Python objects that the function must convert (and validate) itself
+/// before it mutates anything, so that a failed conversion leaves the collection unchanged.
+type SpliceFn =
+    dyn for<'py> Fn(Python<'py>, Range<usize>, Vec<Py<PyAny>>) -> PyResult<()> + Send + Sync;
+
+/// An internal Rust type that provides a mutable, live `collections.abc.MutableSequence` view
+/// over a collection of items owned by a (non-frozen) Python object.
+///
+/// `R` is the type of items read from the collection,
+/// and `I` is the type that Python values are converted to when written to the collection.
+///
+/// All mutation is expressed through one primitive,
+/// the `splice` closure given to [`MutableSequenceOf::new`],
+/// from which `append`, `insert`, `extend`, `__setitem__`, `__delitem__`, `pop`, `remove`,
+/// `reverse`, `clear` and `+=` are derived.
+///
+/// Mutable views are always live.
+/// Slicing a mutable view yields a read-only [`Sequence`] view, not another mutable view.
+#[allow(dead_code)] // Not yet used outside of tests.
+pub(crate) struct MutableSequenceOf<R, I> {
+    sequence: Sequence,
+    splice: Arc<SpliceFn>,
+    types: PhantomData<(R, I)>,
+}
+
+impl<R, I> MutableSequenceOf<R, I>
+where
+    R: for<'py> IntoPyObject<'py> + Send,
+    I: for<'py> FromPyObjectOwned<'py> + Send,
+{
+    /// Create a new `MutableSequenceOf` over data owned by a mutable Python object.
+    ///
+    /// * `len` returns the current length of the collection.
+    /// * `getitem` returns the item at an index, or `None` if there is none.
+    /// * `splice` replaces `range` with `items`; it is only called with
+    ///   a range that is within the collection's current length.
+    ///
+    /// The owner is mutably borrowed (at runtime) for the duration of each `splice`,
+    /// so a mutation fails with an error if the owner is already borrowed.
+    #[allow(dead_code)] // Not yet used outside of tests.
+    pub(crate) fn new<T, F, L, S>(owner: Bound<'_, T>, len: L, getitem: F, splice: S) -> Self
+    where
+        T: PyClass<Frozen = False> + Sync,
+        F: Fn(&T, usize) -> PyResult<Option<R>> + Send + Sync + 'static,
+        L: Fn(&T) -> usize + Send + Sync + 'static,
+        S: Fn(&mut T, Range<usize>, Vec<I>) -> PyResult<()> + Send + Sync + 'static,
+    {
+        let obj = owner.clone().unbind();
+        let len = Arc::new(len);
+        let current_len = Arc::clone(&len);
+        let splice: Arc<SpliceFn> = Arc::new(move |py: Python<'_>, range, items| {
+            let items = items
+                .into_iter()
+                .map(|item| item.into_bound(py).extract::<I>().map_err(Into::into))
+                .collect::<PyResult<Vec<I>>>()?;
+            let mut owner = obj.bind(py).try_borrow_mut()?;
+            // Converting items can run arbitrary Python code, which may have resized the collection.
+            if range.end > current_len(&owner) {
+                return Err(PyRuntimeError::new_err(
+                    "sequence changed size during modification",
+                ));
+            }
+            splice(&mut owner, range, items)
+        });
+
+        let SequenceOf { sequence, .. } =
+            SequenceOf::<R>::new_live(owner, move |owner: &T| len(owner), getitem);
+
+        Self {
+            sequence,
+            splice,
+            types: PhantomData,
+        }
+    }
+}
+
+impl<'py, R, I> IntoPyObject<'py> for MutableSequenceOf<R, I>
+where
+    R: for<'py2> IntoPyObject<'py2> + Send,
+    I: Send,
+{
+    type Target = MutableSequence;
+    type Output = Bound<'py, Self::Target>;
+    type Error = PyErr;
+
+    fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
+        Bound::new(
+            py,
+            PyClassInitializer::from(self.sequence).add_subclass(MutableSequence {
+                splice: self.splice,
+            }),
+        )
+    }
+}
+
+/// A Python class that supports the `MutableSequence` protocol over data owned by a Rust type.
+///
+/// This is an internal class not intended for direct construction by Python users.
+#[cfg_attr(feature = "stubs", gen_stub_pyclass)]
+#[pyo3::pyclass(module = "quil._quil", name = "_MutableSequence", extends = Sequence, frozen)]
+pub(crate) struct MutableSequence {
+    splice: Arc<SpliceFn>,
+}
+
+/// Collect the items of an arbitrary Python iterable.
+///
+/// This is done before the sequence is inspected or modified,
+/// so that iterating (even over this same sequence) cannot observe a partial modification.
+fn collect_items(iterable: &Bound<'_, PyAny>) -> PyResult<Vec<Py<PyAny>>> {
+    iterable
+        .try_iter()?
+        .map(|item| item.map(Bound::unbind))
+        .collect()
+}
+
+impl MutableSequence {
+    /// The read-only [`Sequence`] this class extends.
+    fn base<'a>(slf: &'a Bound<'_, Self>) -> &'a Sequence {
+        slf.as_super().get()
+    }
+
+    /// Replace `range` with `items`.
+    fn splice(slf: &Bound<'_, Self>, range: Range<usize>, items: Vec<Py<PyAny>>) -> PyResult<()> {
+        (slf.get().splice)(slf.py(), range, items)
+    }
+
+    /// Resolve a slice against this sequence's current length.
+    ///
+    /// Returns the (signed) start, step, and length of the slice.
+    fn resolve_slice(
+        slf: &Bound<'_, Self>,
+        slice: &Bound<'_, PySlice>,
+    ) -> PyResult<(isize, isize, usize)> {
+        let len = isize::try_from(Self::base(slf).len(slf.py())?)
+            .map_err(|_| PyValueError::new_err("sequence too long to slice"))?;
+        let PySliceIndices {
+            start,
+            step,
+            slicelength,
+            ..
+        } = slice.indices(len)?;
+        Ok((start, step, slicelength))
+    }
+}
+
+#[cfg_attr(not(feature = "stubs"), optipy::strip_pyo3(only_stubs))]
+#[cfg_attr(feature = "stubs", gen_stub_pymethods)]
+#[pymethods]
+impl MutableSequence {
+    /// Replace the item at an index, or the items in a slice, like `list.__setitem__`.
+    ///
+    /// Assigning to a slice with a step of 1 may change the sequence's length;
+    /// assigning to an extended slice requires exactly as many items as the slice selects.
+    fn __setitem__<'py>(
+        slf: &Bound<'py, Self>,
+        index: GetItemIndex<'py>,
+        value: Bound<'py, PyAny>,
+    ) -> PyResult<()> {
+        match index {
+            GetItemIndex::Int(index) => {
+                let index = resolve_index(index, Self::base(slf).len(slf.py())?)?;
+                Self::splice(slf, index..index + 1, vec![value.unbind()])
+            }
+            GetItemIndex::Slice(slice) => {
+                let items = collect_items(&value)?;
+                let (start, step, length) = Self::resolve_slice(slf, &slice)?;
+                if step == 1 {
+                    let start = start as usize;
+                    return Self::splice(slf, start..start + length, items);
+                }
+
+                if items.len() != length {
+                    return Err(PyValueError::new_err(format!(
+                        "attempt to assign sequence of size {} to extended slice of size {length}",
+                        items.len()
+                    )));
+                }
+                // Replacing items one-for-one does not move any of the others.
+                for (i, item) in items.into_iter().enumerate() {
+                    let index = (start + i as isize * step) as usize;
+                    Self::splice(slf, index..index + 1, vec![item])?;
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// Delete the item at an index, or the items in a slice, like `list.__delitem__`.
+    fn __delitem__<'py>(slf: &Bound<'py, Self>, index: GetItemIndex<'py>) -> PyResult<()> {
+        match index {
+            GetItemIndex::Int(index) => {
+                let index = resolve_index(index, Self::base(slf).len(slf.py())?)?;
+                Self::splice(slf, index..index + 1, Vec::new())
+            }
+            GetItemIndex::Slice(slice) => {
+                let (start, step, length) = Self::resolve_slice(slf, &slice)?;
+                if step == 1 {
+                    let start = start as usize;
+                    return Self::splice(slf, start..start + length, Vec::new());
+                }
+
+                // Delete from the highest index down so earlier deletions don't shift later ones.
+                // The slice yields indices in descending order when `step < 0`, ascending otherwise.
+                let indices = (0..length).map(|i| (start + i as isize * step) as usize);
+                let descending: Vec<usize> = if step > 0 {
+                    indices.rev().collect()
+                } else {
+                    indices.collect()
+                };
+                for index in descending {
+                    Self::splice(slf, index..index + 1, Vec::new())?;
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// Insert `value` before `index`.
+    ///
+    /// Like `list.insert`, an out-of-range `index` is clamped to the start or end.
+    fn insert(slf: &Bound<'_, Self>, index: isize, value: Bound<'_, PyAny>) -> PyResult<()> {
+        let len = Self::base(slf).len(slf.py())?;
+        let (index, _) = resolve_range(index, None, len);
+        Self::splice(slf, index..index, vec![value.unbind()])
+    }
+
+    /// Append `value` to the end of the sequence.
+    fn append(slf: &Bound<'_, Self>, value: Bound<'_, PyAny>) -> PyResult<()> {
+        let len = Self::base(slf).len(slf.py())?;
+        Self::splice(slf, len..len, vec![value.unbind()])
+    }
+
+    /// Append all of the items in `iterable` to the end of the sequence.
+    ///
+    /// If any item is invalid, none are appended.
+    fn extend(slf: &Bound<'_, Self>, iterable: Bound<'_, PyAny>) -> PyResult<()> {
+        let items = collect_items(&iterable)?;
+        let len = Self::base(slf).len(slf.py())?;
+        Self::splice(slf, len..len, items)
+    }
+
+    /// Implements `+=`, which is the same as `extend`.
+    fn __iadd__(slf: &Bound<'_, Self>, iterable: Bound<'_, PyAny>) -> PyResult<()> {
+        Self::extend(slf, iterable)
+    }
+
+    /// Remove and return the item at `index` (the last item by default).
+    ///
+    /// Raises `IndexError` if the sequence is empty or `index` is out of range.
+    #[pyo3(signature = (index = -1))]
+    fn pop(slf: &Bound<'_, Self>, index: isize) -> PyResult<Py<PyAny>> {
+        let py = slf.py();
+        let base = Self::base(slf);
+        let len = base.len(py)?;
+        if len == 0 {
+            return Err(PyIndexError::new_err("pop from empty sequence"));
+        }
+        let index = resolve_index(index, len)?;
+        let item = base.getitem_at(py, index)?;
+        Self::splice(slf, index..index + 1, Vec::new())?;
+        Ok(item)
+    }
+
+    /// Remove the first occurrence of `value`.
+    ///
+    /// Raises `ValueError` if `value` is not present.
+    fn remove(slf: &Bound<'_, Self>, value: Bound<'_, PyAny>) -> PyResult<()> {
+        let py = slf.py();
+        let base = Self::base(slf);
+        for index in 0..base.len(py)? {
+            if base.getitem_at(py, index)?.bind(py).eq(&value)? {
+                return Self::splice(slf, index..index + 1, Vec::new());
+            }
+        }
+        Err(PyValueError::new_err(format!("{value} is not in sequence")))
+    }
+
+    /// Reverse the sequence in place.
+    fn reverse(slf: &Bound<'_, Self>) -> PyResult<()> {
+        let py = slf.py();
+        let base = Self::base(slf);
+        let len = base.len(py)?;
+        let items = (0..len)
+            .rev()
+            .map(|index| base.getitem_at(py, index))
+            .collect::<PyResult<Vec<_>>>()?;
+        Self::splice(slf, 0..len, items)
+    }
+
+    /// Remove all items from the sequence.
+    fn clear(slf: &Bound<'_, Self>) -> PyResult<()> {
+        let len = Self::base(slf).len(slf.py())?;
+        Self::splice(slf, 0..len, Vec::new())
     }
 }
 
@@ -1262,6 +1561,250 @@ mod tests {
             assert_eq!(as_i64(py, &backward.__next__(py).unwrap()), 3);
             owner.borrow_mut().data.truncate(1);
             assert!(backward.__next__(py).is_err());
+        });
+    }
+
+    fn make_mutable(
+        py: Python<'_>,
+        data: Vec<i64>,
+    ) -> (Bound<'_, MutOwner>, Bound<'_, MutableSequence>) {
+        let owner = Bound::new(py, MutOwner { data }).unwrap();
+        let seq = MutableSequenceOf::<i64, i64>::new(
+            owner.clone(),
+            |owner| owner.data.len(),
+            |owner, index| Ok(owner.data.get(index).copied()),
+            |owner, range, items| {
+                owner.data.splice(range, items);
+                Ok(())
+            },
+        )
+        .into_pyobject(py)
+        .unwrap();
+        (owner, seq)
+    }
+
+    fn py_list<'py>(py: Python<'py>, values: &[i64]) -> Bound<'py, PyAny> {
+        pyo3::types::PyList::new(py, values.iter().copied())
+            .unwrap()
+            .into_any()
+    }
+
+    fn int<'py>(py: Python<'py>, value: i64) -> Bound<'py, PyAny> {
+        value.into_pyobject(py).unwrap().into_any()
+    }
+
+    fn py_slice<'py>(
+        py: Python<'py>,
+        start: Option<isize>,
+        stop: Option<isize>,
+        step: Option<isize>,
+    ) -> GetItemIndex<'py> {
+        let slice = py
+            .import("builtins")
+            .unwrap()
+            .getattr("slice")
+            .unwrap()
+            .call1((start, stop, step))
+            .unwrap()
+            .cast_into::<PySlice>()
+            .unwrap();
+        GetItemIndex::Slice(slice)
+    }
+
+    #[test]
+    fn mutable_sequence_is_a_live_mutable_sequence() {
+        Python::initialize();
+        Python::attach(|py| {
+            register_abcs(py).unwrap();
+            let (owner, seq) = make_mutable(py, vec![1, 2, 3]);
+            let abc = py.import("collections.abc").unwrap();
+            for name in ["Sequence", "MutableSequence"] {
+                assert!(
+                    seq.is_instance(&abc.getattr(name).unwrap()).unwrap(),
+                    "{name}"
+                );
+            }
+
+            MutableSequence::append(&seq, int(py, 4)).unwrap();
+            assert_eq!(owner.borrow().data, vec![1, 2, 3, 4]);
+            // The inherited, read-only behavior sees the change.
+            assert_eq!(seq.as_super().get().len(py).unwrap(), 4);
+        });
+    }
+
+    #[test]
+    fn insert_extend_pop_remove_reverse_clear() {
+        Python::initialize();
+        Python::attach(|py| {
+            let (owner, seq) = make_mutable(py, vec![1, 2, 3]);
+            let data = || owner.borrow().data.clone();
+
+            MutableSequence::insert(&seq, 0, int(py, 0)).unwrap();
+            MutableSequence::insert(&seq, 100, int(py, 9)).unwrap();
+            MutableSequence::insert(&seq, -100, int(py, -1)).unwrap();
+            assert_eq!(data(), vec![-1, 0, 1, 2, 3, 9]);
+
+            MutableSequence::extend(&seq, py_list(py, &[7, 8])).unwrap();
+            assert_eq!(data(), vec![-1, 0, 1, 2, 3, 9, 7, 8]);
+            // Extending with itself reads the items before modifying anything.
+            MutableSequence::__iadd__(&seq, seq.clone().into_any()).unwrap();
+            assert_eq!(data().len(), 16);
+
+            MutableSequence::clear(&seq).unwrap();
+            MutableSequence::extend(&seq, py_list(py, &[1, 2, 3, 2])).unwrap();
+            assert_eq!(as_i64(py, &MutableSequence::pop(&seq, -1).unwrap()), 2);
+            assert_eq!(as_i64(py, &MutableSequence::pop(&seq, 0).unwrap()), 1);
+            assert_eq!(data(), vec![2, 3]);
+            assert!(MutableSequence::pop(&seq, 2).is_err());
+
+            MutableSequence::remove(&seq, int(py, 3)).unwrap();
+            assert!(MutableSequence::remove(&seq, int(py, 3)).is_err());
+            MutableSequence::extend(&seq, py_list(py, &[4, 5])).unwrap();
+            MutableSequence::reverse(&seq).unwrap();
+            assert_eq!(data(), vec![5, 4, 2]);
+
+            MutableSequence::clear(&seq).unwrap();
+            assert!(MutableSequence::pop(&seq, -1).is_err());
+        });
+    }
+
+    #[test]
+    fn setitem_and_delitem_match_list_semantics() {
+        Python::initialize();
+        Python::attach(|py| {
+            // Run the same operations against a plain list as the oracle.
+            let (owner, seq) = make_mutable(py, (0..10).collect());
+            let list = py_list(py, &(0..10).collect::<Vec<_>>());
+            let list_ops = |op: &str, index: Bound<'_, PyAny>, value: Option<Bound<'_, PyAny>>| {
+                match value {
+                    Some(value) => list.set_item(index, value),
+                    None => list.del_item(index),
+                }
+                .unwrap_or_else(|e| panic!("{op}: {e}"));
+            };
+
+            // Same-size, growing, and shrinking step-1 slice assignment.
+            let cases = vec![
+                (Some(1), Some(3), None, vec![20, 30]),
+                (Some(1), Some(3), None, vec![40, 50, 60, 70]),
+                (Some(2), Some(6), None, vec![]),
+                (Some(100), None, None, vec![99]),
+                (None, None, Some(2), vec![0, 1, 2, 3, 4]),
+                (None, None, Some(-2), vec![8, 7, 6, 5, 4]),
+            ];
+            for (start, stop, step, values) in cases {
+                let index = || py_slice(py, start, stop, step);
+                let list_index = py
+                    .import("builtins")
+                    .unwrap()
+                    .getattr("slice")
+                    .unwrap()
+                    .call1((start, stop, step))
+                    .unwrap();
+                let value = py_list(py, &values);
+                MutableSequence::__setitem__(&seq, index(), value.clone()).unwrap();
+                list_ops("set", list_index, Some(value));
+                assert_eq!(
+                    owner.borrow().data.as_slice(),
+                    list.extract::<Vec<i64>>().unwrap()
+                );
+            }
+
+            // Deletion, including extended slices in either direction.
+            for (start, stop, step) in [
+                (Some(1), Some(3), None),
+                (None, None, Some(2)),
+                (None, None, Some(-3)),
+            ] {
+                MutableSequence::__delitem__(&seq, py_slice(py, start, stop, step)).unwrap();
+                let list_index = py
+                    .import("builtins")
+                    .unwrap()
+                    .getattr("slice")
+                    .unwrap()
+                    .call1((start, stop, step))
+                    .unwrap();
+                list_ops("del", list_index, None);
+                assert_eq!(
+                    owner.borrow().data.as_slice(),
+                    list.extract::<Vec<i64>>().unwrap()
+                );
+            }
+
+            // Integer indices, including negative ones.
+            MutableSequence::__setitem__(&seq, GetItemIndex::Int(-1), int(py, 42)).unwrap();
+            assert_eq!(*owner.borrow().data.last().unwrap(), 42);
+            let len = owner.borrow().data.len();
+            MutableSequence::__delitem__(&seq, GetItemIndex::Int(0)).unwrap();
+            assert_eq!(owner.borrow().data.len(), len - 1);
+            assert!(
+                MutableSequence::__setitem__(&seq, GetItemIndex::Int(100), int(py, 1)).is_err()
+            );
+            assert!(MutableSequence::__delitem__(&seq, GetItemIndex::Int(100)).is_err());
+        });
+    }
+
+    #[test]
+    fn extended_slice_assignment_requires_matching_length() {
+        Python::initialize();
+        Python::attach(|py| {
+            let (owner, seq) = make_mutable(py, vec![0, 1, 2, 3]);
+            let result = MutableSequence::__setitem__(
+                &seq,
+                py_slice(py, None, None, Some(2)),
+                py_list(py, &[9]),
+            );
+            assert!(result.is_err());
+            assert_eq!(owner.borrow().data, vec![0, 1, 2, 3]);
+        });
+    }
+
+    #[test]
+    fn invalid_items_leave_the_collection_unchanged() {
+        Python::initialize();
+        Python::attach(|py| {
+            let (owner, seq) = make_mutable(py, vec![1, 2, 3]);
+            let bad = pyo3::types::PyList::new(py, [py.None()])
+                .unwrap()
+                .into_any();
+
+            assert!(MutableSequence::append(&seq, py.None().into_bound(py)).is_err());
+            assert!(MutableSequence::extend(&seq, py_list(py, &[4]).get_item(0).unwrap()).is_err());
+            // The valid prefix of an iterable is not applied if a later item is invalid.
+            let mixed =
+                pyo3::types::PyList::new(py, [int(py, 4), py.None().into_bound(py)]).unwrap();
+            assert!(MutableSequence::extend(&seq, mixed.into_any()).is_err());
+            assert!(MutableSequence::__setitem__(&seq, GetItemIndex::Int(0), bad).is_err());
+            assert_eq!(owner.borrow().data, vec![1, 2, 3]);
+        });
+    }
+
+    #[test]
+    fn mutating_while_the_owner_is_borrowed_is_an_error() {
+        Python::initialize();
+        Python::attach(|py| {
+            let (owner, seq) = make_mutable(py, vec![1]);
+            let _guard = owner.borrow_mut();
+            assert!(MutableSequence::append(&seq, int(py, 2)).is_err());
+        });
+    }
+
+    #[test]
+    fn slices_of_a_mutable_sequence_are_read_only_views() {
+        Python::initialize();
+        Python::attach(|py| {
+            let (_owner, seq) = make_mutable(py, vec![1, 2, 3]);
+            let view = seq
+                .as_super()
+                .get()
+                .__getitem__(py, py_slice(py, Some(1), None, None))
+                .unwrap();
+            let GetItemValue::Many(view) = view else {
+                panic!("slicing must return a view");
+            };
+            let view = view.into_pyobject(py).unwrap();
+            assert_eq!(collect(py, &view), vec![2, 3]);
+            assert!(view.cast::<MutableSequence>().is_err());
         });
     }
 }

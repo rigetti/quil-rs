@@ -72,6 +72,64 @@ class ValueError(QuilError):
     ...
 
 @typing.final
+class _MutableSequence(_Sequence):
+    r"""
+    A Python class that supports the `MutableSequence` protocol over data owned by a Rust type.
+    
+    This is an internal class not intended for direct construction by Python users.
+    """
+    def __delitem__(self, index: builtins.int | slice) -> None:
+        r"""
+        Delete the item at an index, or the items in a slice, like `list.__delitem__`.
+        """
+    def __iadd__(self, iterable: typing.Any) -> None:
+        r"""
+        Implements `+=`, which is the same as `extend`.
+        """
+    def __setitem__(self, index: builtins.int | slice, value: typing.Any) -> None:
+        r"""
+        Replace the item at an index, or the items in a slice, like `list.__setitem__`.
+        
+        Assigning to a slice with a step of 1 may change the sequence's length;
+        assigning to an extended slice requires exactly as many items as the slice selects.
+        """
+    def append(self, value: typing.Any) -> None:
+        r"""
+        Append `value` to the end of the sequence.
+        """
+    def clear(self) -> None:
+        r"""
+        Remove all items from the sequence.
+        """
+    def extend(self, iterable: typing.Any) -> None:
+        r"""
+        Append all of the items in `iterable` to the end of the sequence.
+        
+        If any item is invalid, none are appended.
+        """
+    def insert(self, index: builtins.int, value: typing.Any) -> None:
+        r"""
+        Insert `value` before `index`.
+        
+        Like `list.insert`, an out-of-range `index` is clamped to the start or end.
+        """
+    def pop(self, index: builtins.int = -1) -> typing.Any:
+        r"""
+        Remove and return the item at `index` (the last item by default).
+        
+        Raises `IndexError` if the sequence is empty or `index` is out of range.
+        """
+    def remove(self, value: typing.Any) -> None:
+        r"""
+        Remove the first occurrence of `value`.
+        
+        Raises `ValueError` if `value` is not present.
+        """
+    def reverse(self) -> None:
+        r"""
+        Reverse the sequence in place.
+        """
+
 class _Sequence:
     r"""
     A Python class that supports the `Sequence` protocol over data owned by a Rust type.
