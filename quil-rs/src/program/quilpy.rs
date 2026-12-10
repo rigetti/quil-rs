@@ -16,7 +16,7 @@ use rigetti_pyo3::{create_init_submodule, impl_repr};
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pyclass_complex_enum, gen_stub_pymethods};
 
 use crate::instruction::quilpy::AnyInstruction;
-use crate::instruction::Label;
+use crate::instruction::{CircuitDefinition, GateDefinition, Label};
 use crate::quilpy::{OneOrMore, Seq2};
 use crate::{
     instruction::{
@@ -107,9 +107,26 @@ impl Program {
         <Self as std::str::FromStr>::from_str(input)
     }
 
-    // These getters/overrides are to work around mypy issues with the type names.
+    // TODO: These properties should have live views for getters, similar to `instructions`.
+
+    // TODO(migration-guide):
+    // Previously, `quil` used auto-generated setters for `Program` attributes,
+    // but that has a high risk of breaking the `Program`'s internal state.
+    // PyQuil wraps `quil`'s `Program` class, and currently relies on being able to do that.
+    // We could probably just make those properties read-only
+    // and provide methods to add/remove/modify the relevant instructions,
+    // particularly if a "live mapping view" implementation is too unwieldy to implement.
+    // It would be a breaking change for `quil` users, but it can hidden by PyQuil.
+
+    // Note: The overrides below are to work around mypy issues with the type names.
     // See: https://github.com/python/mypy/issues/4146
     // See: https://github.com/Jij-Inc/pyo3-stub-gen/issues/493
+    // Note: Some of these fields use auto-generated getters from PyO3.  See the `Program` struct.
+    #[setter]
+    fn set_calibrations(&mut self, calibrations: Calibrations) {
+        self.calibrations = calibrations;
+    }
+
     #[gen_stub(override_return_type(
         type_repr = "builtins.dict[typing.Optional[builtins.str], builtins.list[_quil.instructions.Instruction]]",
         imports = ("quil._quil", "builtins", "typing"),
@@ -119,13 +136,32 @@ impl Program {
         self.extern_pragma_map.clone()
     }
 
-    #[gen_stub(override_return_type(
-        type_repr = "builtins.set[_quil.instructions.Qubit]",
-        imports = ("quil._quil", "builtins"),
-    ))]
+    #[setter]
+    fn set_frames(&mut self, frames: FrameSet) {
+        self.frames = frames;
+    }
+
+    /// Return a mapping of `memory_region` names to `Declaration`s.
     #[getter]
-    fn used_qubits(&self) -> HashSet<Qubit> {
-        self.used_qubits.clone()
+    fn declarations(&self) -> HashMap<String, Declaration> {
+        self.memory_regions
+            .iter()
+            .map(|(name, descriptor)| {
+                (
+                    name.clone(),
+                    Declaration {
+                        name: name.clone(),
+                        size: descriptor.size.clone(),
+                        sharing: descriptor.sharing.clone(),
+                    },
+                )
+            })
+            .collect()
+    }
+
+    #[setter(memory_regions)]
+    fn set_memory_regions(&mut self, memory_regions: IndexMap<String, MemoryRegion>) {
+        self.memory_regions = memory_regions;
     }
 
     #[gen_stub(override_return_type(
@@ -151,19 +187,62 @@ impl Program {
         self.waveforms = waveforms;
     }
 
-    /// Returns a read-only view over the program's instructions.
+    #[setter(gate_definitions)]
+    fn set_gate_definitions(&mut self, gate_definitions: IndexMap<String, GateDefinition>) {
+        self.gate_definitions = gate_definitions;
+    }
+
+    #[setter(circuits)]
+    fn set_circuits(&mut self, circuits: IndexMap<String, CircuitDefinition>) {
+        self.circuits = circuits;
+    }
+
+    /// Returns a live, mutable view over the program's instructions.
     ///
-    /// The return value is a live view `collections.abc.Sequence` over the instructions.
+    /// The return value is a `collections.abc.MutableSequence` over the instructions
+    /// that reflects later changes to the program.
     /// See the documentation on the `Program` class for important caveats about such view.
+    ///
+    /// The view reflects only the program's body instructions,
+    /// that is, instructions _other than_ definitions, memory declarations, and `PRAGMA EXTERN`s.
+    ///
+    /// You can use this view to mutate the program's instructions,
+    /// by appending/extending it, inserting/deleting from it, or assigning to a slice of it;
+    /// however, you only do so with body instructions, as described above.
+    /// Attempting to add other instructions will raise a `ValueError`;
+    /// use `add_instruction`/`add_instructions` instead.
     #[getter(instructions)]
-    fn py_instructions(slf: Bound<'_, Self>) -> iter::SequenceOf<Instruction> {
-        iter::SequenceOf::new_live(
+    fn py_instructions(
+        slf: Bound<'_, Self>,
+    ) -> iter::MutableSequenceOf<Instruction, AnyInstruction> {
+        iter::MutableSequenceOf::new(
             slf,
             |program| program.instructions.len(),
             |program, index| Ok(program.instructions.get(index).cloned()),
+            |program, range, items| {
+                program.splice_instructions(range, items.into_iter().map(Into::into))
+            },
         )
     }
 
+    // TODO(migration-guide):
+    // PyQuil v4's `instruction` property returned a list of `p.declarations + p.instructions`,
+    // although setting it only replaced the program's body instructions,
+    // keeping all existing declarations, definitions, and pragmas.
+    // For consistency, our `instruction` property only provides access to the body instructions,
+    // if set to another list of instructions, it only permits body instructions.
+    // This is no doubt a behavioral change, but arguably a bug fix:
+    // existing code that sets the instructions will only break if it were buggy,
+    // but code that relied on `p.instructions` starting with memory declarations may break;
+    // however, `quil`'s `instruction` property always returned only body instructions,
+    // and PyQuil v5 still has its own `Program` wrapper, so we can provide the old behavior there.
+
+    /// Replace the program's instructions with the given sequence of instructions.
+    ///
+    /// This method is equivalent to clearing the program's current `instructions`
+    /// and then calling `add_instructions` with the given instructions.
+    /// Like modifications via `Program.instructions`, it only accepts body `Instruction`s,
+    /// and will raise an error if any other instruction kind is provided.
     #[setter(instructions)]
     fn set_instructions(
         // See py_add_instruction for why we don't use `&mut self` here.
@@ -171,20 +250,34 @@ impl Program {
         instructions: Seq2<AnyInstruction, Instruction>,
     ) -> PyResult<()> {
         let mut program = slf.try_borrow_mut()?;
-        program.instructions.clear();
-        program.add_instructions(instructions);
-        Ok(())
+        let range = 0..program.instructions.len();
+        program.splice_instructions(range, instructions)
     }
 
     /// This is an alternative alias for `instructions`.
     #[getter(body_instructions)]
-    fn py_body_instructions(slf: Bound<'_, Self>) -> iter::SequenceOf<Instruction> {
+    fn py_body_instructions(
+        slf: Bound<'_, Self>,
+    ) -> iter::MutableSequenceOf<Instruction, AnyInstruction> {
         Self::py_instructions(slf)
     }
 
-    /// Return a deep copy of the `Program`.
-    fn copy(&self) -> Self {
-        self.clone()
+    /// This is an alternative alias for `instructions`.
+    #[setter(body_instructions)]
+    fn set_body_instructions(
+        slf: Bound<'_, Self>,
+        instructions: Seq2<AnyInstruction, Instruction>,
+    ) -> PyResult<()> {
+        Self::set_instructions(slf, instructions)
+    }
+
+    #[gen_stub(override_return_type(
+        type_repr = "builtins.set[_quil.instructions.Qubit]",
+        imports = ("quil._quil", "builtins"),
+    ))]
+    #[getter]
+    fn used_qubits(&self) -> HashSet<Qubit> {
+        self.used_qubits.clone()
     }
 
     /// Return the [control flow graph][] of the program.
@@ -194,23 +287,9 @@ impl Program {
         ControlFlowGraphOwned::from(ControlFlowGraph::from(self))
     }
 
-    // TODO (#470): Should this filtering move to Program?
-    // Should we assume memory_regions will always make up all
-    // declarations and simplify this?
-    // Note: the original comment predates the `quil-py`/`quil-rs` merge
-    // and can be found at 9db8cb4cfe75e67a4fa572e96e86ae8e59d0bdfc
-    // in the file /quil-py/src/program/mod.rs on line 180.
-    #[getter]
-    fn declarations(&self) -> HashMap<String, Declaration> {
-        self.to_instructions()
-            .into_iter()
-            .filter_map(|inst| match inst {
-                Instruction::Declaration(declaration) => {
-                    Some((declaration.name.clone(), declaration))
-                }
-                _ => None,
-            })
-            .collect()
+    /// Return a deep copy of the `Program`.
+    fn copy(&self) -> Self {
+        self.clone()
     }
 
     /// Expand any instructions in the program which have a matching calibration,
@@ -653,6 +732,57 @@ impl Program {
         let quil = std::str::from_utf8(state.as_bytes())
             .map_err(|e| PyUnicodeDecodeError::new_err_from_utf8(py, state.as_bytes(), e))?;
         *self = Self::from_str(quil)?;
+        Ok(())
+    }
+}
+
+impl Program {
+    /// Replace the body instructions in `range` with `items`.
+    ///
+    /// This is used to implement the `MutableSequence` interface for `Program.instructions`.
+    ///
+    /// Unlike [`Program::add_instruction`], this places every item at the requested position,
+    /// and so it fails (without modifying the program) if any item is not a body instruction,
+    /// i.e., if [`Program::add_instruction`] would store it somewhere other than
+    /// [`Program::instructions`].
+    /// If given a non-body `Instruction`, it'll return an error and leave the program unchanged.
+    ///
+    /// # Panics
+    ///
+    /// Note that `range` must be valid for [`Vec::splice`].
+    /// This is verified by the `MutableSequence` before dispatching to this function,
+    /// but other callers should do so as well.
+    fn splice_instructions(
+        &mut self,
+        range: std::ops::Range<usize>,
+        instructions: impl IntoIterator<Item = Instruction>,
+    ) -> PyResult<()> {
+        // Use a temporary set to track new qubits used by the `Instruction`s being added.
+        // For efficiency, we do this as we validate the `Instruction`s are body instructions.
+        let mut new_qubits = HashSet::<Qubit>::new();
+        let items = instructions
+            .into_iter()
+            .inspect(|i| {
+                new_qubits.extend(i.get_qubits().into_iter().cloned());
+            })
+            .map(|i| {
+                if !Program::is_body_instruction(&i) {
+                    return Err(PyValueError::new_err(
+                        "only body instructions (not definitions or PRAGMA EXTERN) can be set by index; \
+                         use add_instruction(s) to add definitions or PRAGMA EXTERN",
+                    ));
+                }
+                Ok(i)
+            }).collect::<PyResult<Vec<_>>>()?;
+
+        // Finish updating Qubit cache.
+        for removed in self.instructions.splice(range, items) {
+            for qubit in removed.get_qubits() {
+                self.used_qubits.remove(qubit);
+            }
+        }
+        self.used_qubits.extend(new_qubits);
+
         Ok(())
     }
 }

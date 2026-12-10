@@ -589,7 +589,12 @@ class Program:
     ```
     """
     @property
-    def body_instructions(self) -> collections.abc.Sequence[instructions.Instruction]:
+    def body_instructions(self) -> collections.abc.MutableSequence[instructions.Instruction]:
+        r"""
+        This is an alternative alias for `instructions`.
+        """
+    @body_instructions.setter
+    def body_instructions(self, value: typing.Sequence[_quil.instructions.Instruction]) -> None:
         r"""
         This is an alternative alias for `instructions`.
         """
@@ -602,7 +607,10 @@ class Program:
     @circuits.setter
     def circuits(self, value: typing.Mapping[builtins.str, instructions.CircuitDefinition]) -> None: ...
     @property
-    def declarations(self) -> builtins.dict[builtins.str, instructions.Declaration]: ...
+    def declarations(self) -> builtins.dict[builtins.str, instructions.Declaration]:
+        r"""
+        Return a mapping of `memory_region` names to `Declaration`s.
+        """
     @property
     def frames(self) -> FrameSet: ...
     @frames.setter
@@ -612,15 +620,33 @@ class Program:
     @gate_definitions.setter
     def gate_definitions(self, value: typing.Mapping[builtins.str, instructions.GateDefinition]) -> None: ...
     @property
-    def instructions(self) -> collections.abc.Sequence[instructions.Instruction]:
+    def instructions(self) -> collections.abc.MutableSequence[instructions.Instruction]:
         r"""
-        Returns a read-only view over the program's instructions.
+        Returns a live, mutable view over the program's instructions.
         
-        The return value is a live view `collections.abc.Sequence` over the instructions.
+        The return value is a `collections.abc.MutableSequence` over the instructions
+        that reflects later changes to the program.
         See the documentation on the `Program` class for important caveats about such view.
+        
+        The view reflects only the program's body instructions,
+        that is, instructions _other than_ definitions, memory declarations, and `PRAGMA EXTERN`s.
+        
+        You can use this view to mutate the program's instructions,
+        by appending/extending it, inserting/deleting from it, or assigning to a slice of it;
+        however, you only do so with body instructions, as described above.
+        Attempting to add other instructions will raise a `ValueError`;
+        use `add_instruction`/`add_instructions` instead.
         """
     @instructions.setter
-    def instructions(self, value: typing.Sequence[_quil.instructions.Instruction]) -> None: ...
+    def instructions(self, value: typing.Sequence[_quil.instructions.Instruction]) -> None:
+        r"""
+        Replace the program's instructions with the given sequence of instructions.
+        
+        This method is equivalent to clearing the program's current `instructions`
+        and then calling `add_instructions` with the given instructions.
+        Like modifications via `Program.instructions`, it only accepts body `Instruction`s,
+        and will raise an error if any other instruction kind is provided.
+        """
     @property
     def memory_regions(self) -> builtins.dict[builtins.str, MemoryRegion]: ...
     @memory_regions.setter

@@ -237,19 +237,19 @@ type Result<T> = std::result::Result<T, ProgramError>;
     pyo3::pyclass(module = "quil._quil.program", eq, from_py_object)
 )]
 #[cfg_attr(not(feature = "python"), optipy::strip_pyo3)]
+// Note: many of these fields have manually defined getters and setters in the Python bindings.
 pub struct Program {
-    #[pyo3(get, set)]
+    #[pyo3(get)]
     pub calibrations: Calibrations,
-    // This has a manually defined getter in the Python bindings.
     pub extern_pragma_map: ExternPragmaMap,
-    #[pyo3(get, set)]
+    #[pyo3(get)]
     pub frames: FrameSet,
-    #[pyo3(get, set)]
+    #[pyo3(get)]
     pub memory_regions: IndexMap<String, MemoryRegion>,
     pub waveforms: IndexMap<String, Waveform>,
-    #[pyo3(get, set)]
+    #[pyo3(get)]
     pub gate_definitions: IndexMap<String, GateDefinition>,
-    #[pyo3(get, set)]
+    #[pyo3(get)]
     pub circuits: IndexMap<String, CircuitDefinition>,
     // This has a manually defined getter in the Python bindings, returning a `Sequence`
     // view rather than cloning into a `list`.
@@ -487,6 +487,9 @@ impl Program {
         self.used_qubits
             .extend(instruction.get_qubits().into_iter().cloned());
 
+        // This match must be consistent with `Program::is_body_instruction`;
+        // there's a basic unit test to catch changes that violate this,
+        // but care should be taken if this is modified.
         match instruction {
             Instruction::CalibrationDefinition(calibration) => {
                 self.calibrations.insert_calibration(calibration);
@@ -519,36 +522,31 @@ impl Program {
             Instruction::WaveformDefinition(WaveformDefinition { name, definition }) => {
                 self.waveforms.insert(name, definition);
             }
-            Instruction::Gate(gate) => {
-                self.instructions.push(Instruction::Gate(gate));
-            }
-            Instruction::Measurement(measurement) => {
-                self.instructions
-                    .push(Instruction::Measurement(measurement));
-            }
-            Instruction::Reset(reset) => {
-                self.instructions.push(Instruction::Reset(reset));
-            }
-            Instruction::Delay(delay) => {
-                self.instructions.push(Instruction::Delay(delay));
-            }
-            Instruction::Fence(fence) => {
-                self.instructions.push(Instruction::Fence(fence));
-            }
-            Instruction::Capture(capture) => {
-                self.instructions.push(Instruction::Capture(capture));
-            }
-            Instruction::Pulse(pulse) => {
-                self.instructions.push(Instruction::Pulse(pulse));
-            }
             Instruction::Pragma(pragma) if pragma.name == RESERVED_PRAGMA_EXTERN => {
                 self.extern_pragma_map.insert(pragma);
             }
-            Instruction::RawCapture(raw_capture) => {
-                self.instructions.push(Instruction::RawCapture(raw_capture));
-            }
             other => self.instructions.push(other),
         }
+    }
+
+    /// Whether [`Program::add_instruction`] stores `instruction` in [`Program::instructions`]
+    /// (as opposed to a definition or `PRAGMA EXTERN`, which are stored in separate collections).
+    pub(crate) fn is_body_instruction(instruction: &Instruction) -> bool {
+        // This must be kept consistent with the routing in [`Program::add_instruction`].
+        // There's a unit test to confirm as much, but take care if you edit either of these.
+        !(matches!(
+            instruction,
+            Instruction::CalibrationDefinition(_)
+                | Instruction::CircuitDefinition(_)
+                | Instruction::FrameDefinition(_)
+                | Instruction::Declaration(_)
+                | Instruction::GateDefinition(_)
+                | Instruction::MeasureCalibrationDefinition(_)
+                | Instruction::WaveformDefinition(_)
+        ) || matches!(
+            instruction,
+            Instruction::Pragma(pragma) if pragma.name == RESERVED_PRAGMA_EXTERN
+        ))
     }
 
     pub fn add_instructions<I>(&mut self, instructions: I)
@@ -2601,5 +2599,39 @@ MEASURE 1 ro[1]
 ";
         let expected_program = Program::from_str(EXPECTED).expect("should parse expected program");
         pretty_assertions::assert_eq!(expanded_program, expected_program);
+    }
+
+    /// `is_body_instruction` must agree with where `add_instruction` stores each instruction.
+    ///
+    /// This is a pretty basic test that could be made to pass spuriously,
+    /// so take care if there are changes to `add_instruction` or `is_body_instruction`.
+    #[rstest]
+    #[case::declaration("DECLARE ro BIT[2]")]
+    #[case::frame_definition("DEFFRAME 0 \"rf\":\n    SAMPLE-RATE: 1.0")]
+    #[case::gate_definition("DEFGATE FOO:\n    1, 0\n    0, 1")]
+    #[case::waveform_definition("DEFWAVEFORM wf:\n    1.0, 0.5")]
+    #[case::calibration("DEFCAL X 0:\n    NOP")]
+    #[case::measure_calibration("DEFCAL MEASURE 0 addr:\n    NOP")]
+    #[case::circuit("DEFCIRCUIT FOO:\n    NOP")]
+    #[case::extern_pragma("PRAGMA EXTERN foo")]
+    #[case::gate("H 0")]
+    #[case::measurement("MEASURE 0 ro[0]")]
+    #[case::reset("RESET")]
+    #[case::delay("DELAY 0 1.0")]
+    #[case::fence("FENCE")]
+    #[case::pulse("PULSE 0 \"rf\" wf")]
+    #[case::pragma("PRAGMA FOO")]
+    #[case::nop("NOP")]
+    fn is_body_instruction_matches_add_instruction(#[case] quil: &str) {
+        let instruction = Instruction::from_str(quil).unwrap();
+        let mut program = Program::new();
+        program.add_instruction(instruction.clone());
+        let all_instructions = program.to_instructions();
+        assert_eq!(all_instructions.len(), 1, "{quil}");
+        assert_eq!(
+            Program::is_body_instruction(&all_instructions[0]),
+            !program.instructions.is_empty(),
+            "{quil}"
+        );
     }
 }

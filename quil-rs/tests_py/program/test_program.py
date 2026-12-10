@@ -1,4 +1,4 @@
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, MutableSequence, Sequence
 import inspect
 import pickle
 from typing import Optional
@@ -96,6 +96,98 @@ class TestInstructions:
         program.add_instructions(*program.instructions[1:3])
         assert list(program.instructions) == initial * 5 + initial[:3]
 
+
+
+class TestMutableInstructions:
+    """Tests for mutating `Program.instructions` as a `MutableSequence`."""
+
+    @staticmethod
+    def H(qubit: int):
+        return Gate("H", (), (Qubit(qubit),), ())
+
+    def test_is_mutable_sequence(self, program: Program):
+        assert isinstance(program.instructions, MutableSequence)
+
+    def test_append_insert_extend(self, program: Program):
+        view = program.instructions
+        initial = list(view)
+        view.append(self.H(5))
+        view.insert(0, self.H(6))
+        view.extend([self.H(7), self.H(8)])
+        view += [self.H(9)]
+        assert list(program.instructions) == [self.H(6), *initial, self.H(5), self.H(7), self.H(8), self.H(9)]
+        assert Qubit(9) in program.used_qubits
+
+    def test_setitem_and_delitem_match_list(self, program: Program):
+        expected = list(program.instructions)
+        replacements = [self.H(10), self.H(11), self.H(12)]
+
+        program.instructions[1:3] = replacements
+        expected[1:3] = replacements
+        assert list(program.instructions) == expected
+
+        program.instructions[0] = self.H(13)
+        expected[0] = self.H(13)
+        del program.instructions[-1]
+        del expected[-1]
+        assert list(program.instructions) == expected
+
+        step_two = [self.H(20 + i) for i in range(len(expected[::2]))]
+        program.instructions[::2] = step_two
+        expected[::2] = step_two
+        assert list(program.instructions) == expected
+
+        del program.instructions[::-2]
+        del expected[::-2]
+        assert list(program.instructions) == expected
+
+        with pytest.raises(ValueError):
+            program.instructions[::2] = []
+
+    def test_pop_remove_reverse_clear(self, program: Program):
+        expected = list(program.instructions)
+        assert program.instructions.pop() == expected.pop()
+        assert program.instructions.pop(0) == expected.pop(0)
+        program.instructions.remove(expected[0])
+        expected.remove(expected[0])
+        program.instructions.reverse()
+        expected.reverse()
+        assert list(program.instructions) == expected
+        program.instructions.clear()
+        assert len(program.instructions) == 0
+        # Declarations are stored separately from the instructions, so they are unaffected.
+        assert len(program.memory_regions) == 1
+
+    def test_slices_are_read_only(self, program: Program):
+        assert not isinstance(program.instructions[1:], MutableSequence)
+
+    def test_definitions_are_rejected_without_changes(self, program: Program):
+        before = list(program.instructions)
+        declaration = Declaration("other", ScalarType.INTEGER)
+        for modify in (
+            lambda: program.instructions.append(declaration),
+            lambda: program.instructions.insert(0, declaration),
+            lambda: program.instructions.extend([self.H(5), declaration]),
+            lambda: program.instructions.__setitem__(slice(0, 2), [declaration]),
+            lambda: program.instructions.__setitem__(0, declaration),
+        ):
+            with pytest.raises(ValueError):
+                modify()
+        assert list(program.instructions) == before
+        assert "other" not in program.memory_regions
+
+    def test_invalid_items_are_rejected_without_changes(self, program: Program):
+        before = list(program.instructions)
+        with pytest.raises(TypeError):
+            program.instructions.extend([self.H(5), "not an instruction"])
+        assert list(program.instructions) == before
+
+    def test_self_aliasing(self, program: Program):
+        initial = list(program.instructions)
+        program.instructions.extend(program.instructions)
+        assert list(program.instructions) == initial * 2
+        program.instructions[:] = program.instructions
+        assert list(program.instructions) == initial * 2
 
 
 def test_construction():
