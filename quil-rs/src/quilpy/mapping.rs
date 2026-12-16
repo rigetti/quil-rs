@@ -28,14 +28,20 @@
 //!
 //! Iteration is not live: we can't derive an iterator from the underlying collection
 //! because we can't (safely) keep it borrowed when we return control to Python.
-//! We can get around that in sequences because we can track the index on our own,
-//! but there's no general we can use cursor to do that with a mapping.
+//! A sequence can resume from an index that we track on our own,
+//! but a general mapping has no stable position to resume from,
+//! and there's no general cursor we can use to do that.
 //!
 //! Thus, to support iteration, we take a snapshot of the keys at the start,
-//! and internally iterate over those keys by index, as we would a sequence;
-//! when we need to return a value for a key (as with `items()` and `values()`),
-//! if the key is no longer in the collection or if the collection length has changed,
-//! the iterator returns an error, mirroring the behavior of Python's built-in `dict` iterator.
+//! and internally iterate over those keys by index, as we would a sequence.
+//!
+//! The behavior of iteration when the collection is modified concurrently
+//! (including through the view itself) is **unspecified and subject to change**.
+//! Currently, keys removed after iteration begins are skipped, keys added afterwards are not seen,
+//! and the views returned by `values()` and `items()` may raise `KeyError`
+//! if an entry is removed between iteration and lookup,
+//! but callers should not rely on any of this;
+//! a future strategy may instead raise an error, as Python's built-in `dict` does.
 //!
 //! This is the only strategy supported by every collection,
 //! but it is isolated behind [`KeySource`] and [`KeyCursor`]
@@ -46,7 +52,7 @@
 //! The indexing/`get` methods on these classes return **a new Python object** for each value,
 //! not a reference to the underlying data, so the returned object cannot be modified in-place.
 //! This is the same restriction we see elsewhere with PyO3 bindings,
-//! and applies to [`SequenceOf`] and [`MutableSequenceOf`] as well.
+//! and applies to [`super::iter::SequenceOf`] and [`super::iter::MutableSequenceOf`] as well.
 //!
 //! For a mapping, it's not uncommon for the collection's keys to be derived from values,
 //! such as a `d: dict[str, V]` where `d[k].name == k` is an invariant of the collection.
@@ -72,12 +78,15 @@
 //! users will need to remove the old key and insert a new one;
 //! they'll need to handle atomicity themselves, but it'll be more explicit and less surprising.
 //!
-//! A future implementation may provide methods/types for to help make this distinction clearer,
+//! A future implementation may provide methods/types to help make this distinction clearer,
 //! or to offer atomic replacement methods.
 //!
 //! Python keys that cannot be converted to the target key type are treated as absent for lookups
 //! (so `KeyError` or `False` rather than `TypeError`), as they would for a `dict`.
-//! Values that cannot be converted when inserting will result in their PyO3 [`PyErr`].
+//! A `KeyError` raised for a missing key (by lookups, `del`, and `pop`) carries that key.
+//!
+//! Keys and values passed to mutating methods are converted before the owner is borrowed,
+//! and a conversion error will result in an early return, leaving the collection unchanged.
 
 use std::marker::PhantomData;
 use std::sync::Arc;
