@@ -58,10 +58,8 @@ Most of the breaking changes below fall into one of these categories:
 - **Frozen classes.** `Frame` and `Waveform` are now frozen (immutable) from Python,
   consistent with the other instruction classes.
 - **`Halt`, `Nop`, `Wait`, `PiConstant`.** These are unit variants again
-  (i.e. `Instruction.Halt()`/`Expression.PiConstant()` rather than bare
-  `Instruction.Halt`/`Expression.PiConstant`) to make them compatible with
-  PyO3's "complex enum" support. See [Unit variants](README.md#unit-variants)
-  in the README for the Rust-side impact.
+  (i.e. `Instruction::Halt`/`Expression::PiConstant` rather than tuple variants
+  `Instruction::Halt()`/`Expression::PiConstant()`)
 - **`unpack_classical_reg`.** PyQuil's `unpack_classical_reg` helper used to
   convert `MemoryReference`, `(str, int)`, or `[str, int]` into a `MemoryReference`.
   Now, any place that requires a `MemoryReference` can extract one directly
