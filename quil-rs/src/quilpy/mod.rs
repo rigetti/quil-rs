@@ -18,6 +18,7 @@ use crate::waveform;
 pub(crate) mod deprecations;
 pub(crate) mod errors;
 pub(crate) mod iter;
+pub(crate) mod mapping;
 pub(crate) mod memory;
 pub(crate) mod migrations;
 pub(crate) mod pauli;
@@ -26,13 +27,18 @@ pub(crate) mod singleton;
 pub(crate) use deprecations::{
     deprecated_or_new, deprecated_param, deprecated_param_cstr, py_deprecated,
 };
-pub(crate) use iter::{Sequence, SequenceIterator};
+pub(crate) use iter::{MutableSequence, Sequence, SequenceIterator};
+pub(crate) use mapping::{Mapping, MappingIterator, MutableMapping};
 pub(crate) use migrations::{aliased, Migrate};
 
 create_init_submodule! {
     classes: [
         Sequence,
-        SequenceIterator
+        MutableSequence,
+        SequenceIterator,
+        Mapping,
+        MutableMapping,
+        MappingIterator
     ],
     errors: [
         errors::QuilError,
@@ -58,6 +64,7 @@ fn init_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
     waveform::sampling::quilpy::register_abcs(py)?;
     iter::register_abcs(py)?;
+    mapping::register_abcs(py)?;
 
     instruction::quilpy::post_init(&py.import("quil._quil.instructions")?)?;
     expression::quilpy::post_init(&py.import("quil._quil.expression")?)?;
