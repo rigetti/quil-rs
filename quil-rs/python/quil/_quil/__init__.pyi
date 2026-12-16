@@ -18,6 +18,7 @@ from . import validation
 from . import waveform
 __all__ = [
     "ArrayError",
+    "MappingIterator",
     "PickleError",
     "QuilError",
     "SequenceIterator",
@@ -35,6 +36,17 @@ class ArrayError(ValueError):
     Raised when an array argument has an inappropriate value.
     """
     ...
+
+@typing.final
+class MappingIterator:
+    r"""
+    A standalone, single-pass iterator over the keys of a [`Mapping`].
+    
+    This is an internal class not intended for direct construction by Python users.
+    """
+    def __iter__(self) -> MappingIterator: ...
+    def __length_hint__(self) -> builtins.int: ...
+    def __next__(self) -> typing.Any: ...
 
 class PickleError(QuilError):
     r"""
@@ -70,6 +82,100 @@ class ValueError(QuilError):
     Raised when an argument to a quil function has an inappropriate value.
     """
     ...
+
+class _Mapping:
+    r"""
+    A Python class that supports the `Mapping` protocol over data owned by a Rust type.
+    
+    This is an internal class not intended for direct construction by Python users.
+    Some classes in `quil` return this type to provide idiomatic and optimized data access.
+    """
+    def __contains__(self, key: typing.Any) -> builtins.bool:
+        r"""
+        Return `True` if the mapping has an entry for `key`, otherwise `False`.
+        """
+    def __getitem__(self, key: typing.Any) -> typing.Any:
+        r"""
+        Return the value for `key` if it is present, otherwise raise `KeyError`.
+        """
+    def __iter__(self) -> MappingIterator:
+        r"""
+        Get an iterator over the mapping's keys.
+        """
+    def __len__(self) -> builtins.int:
+        r"""
+        Return the number of entries in the mapping.
+        """
+    def __repr__(self) -> builtins.str: ...
+    def get(self, key: typing.Any, default: typing.Optional[typing.Any] = None) -> typing.Any:
+        r"""
+        Return the value for `key` if it is present, otherwise `default`.
+        """
+    def items(self) -> typing.Any:
+        r"""
+        A live view of the mapping's `(key, value)` pairs.
+        """
+    def keys(self) -> typing.Any:
+        r"""
+        A live view of the mapping's keys.
+        """
+    def values(self) -> typing.Any:
+        r"""
+        A live view of the mapping's values.
+        """
+
+@typing.final
+class _MutableMapping(_Mapping):
+    r"""
+    A Python class that supports the `MutableMapping` protocol over data owned by a Rust type.
+    
+    This is an internal class not intended for direct construction by Python users.
+    It inherits all of the read-only behavior from [`Mapping`].
+    """
+    def __delitem__(self, key: typing.Any) -> None:
+        r"""
+        Remove `key` and its value, raising `KeyError` if it is not present.
+        """
+    def __ior__(self, other: typing.Any) -> None:
+        r"""
+        Implements `|=`, which is the same as `update`.
+        """
+    def __setitem__(self, key: typing.Any, value: typing.Any) -> None:
+        r"""
+        Set the value for `key`, replacing any existing entry.
+        
+        Note that some mapping types may have invariants
+        that require the key and value to be consistent.
+        See the documentation of the specific method that returned this mapping for details.
+        """
+    def clear(self) -> None:
+        r"""
+        Remove all entries.
+        """
+    def pop(self, key: typing.Any, *default: typing.Any) -> typing.Any:
+        r"""
+        Remove `key` and return its value.
+        
+        If `key` is not present, return `default` if one is given, otherwise raise `KeyError`.
+        """
+    def popitem(self) -> tuple[typing.Any, typing.Any]:
+        r"""
+        Remove and return an arbitrary `(key, value)` pair, preferring the most recently added.
+        
+        Raises `KeyError` if the mapping is empty.
+        """
+    def setdefault(self, key: typing.Any, default: typing.Optional[typing.Any] = None) -> typing.Any:
+        r"""
+        Set the value for `key` if it is not present, and return the value now stored.
+        
+        Like `__setitem__`, this method may be subject to invariants of the mapping type.
+        """
+    def update(self, other: typing.Optional[typing.Any] = None, /, **kwargs: typing.Any) -> None:
+        r"""
+        Set all of the entries from a mapping or an iterable of pairs, and from keyword arguments.
+        
+        If any key or value is invalid, no entries are changed.
+        """
 
 @typing.final
 class _MutableSequence(_Sequence):
