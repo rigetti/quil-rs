@@ -5,6 +5,7 @@ use std::str::FromStr;
 use indexmap::IndexMap;
 use numpy::{Complex64, PyArray2, ToPyArray};
 use pyo3::{
+    conversion::FromPyObjectOwned,
     exceptions::{PyTypeError, PyUnicodeDecodeError, PyValueError},
     prelude::*,
     types::{PyBytes, PyFunction, PyRange, PyTuple},
@@ -107,7 +108,8 @@ impl Program {
         <Self as std::str::FromStr>::from_str(input)
     }
 
-    // TODO: These properties should have live views for getters, similar to `instructions`.
+    // TODO: The remaining properties (`frames`, `calibrations`, `pragma_extern_map`, `used_qubits`)
+    // should have live views for getters, similar to `instructions` and the definition mappings.
 
     // TODO(migration-guide):
     // Previously, `quil` used auto-generated setters for `Program` attributes,
@@ -141,63 +143,175 @@ impl Program {
         self.frames = frames;
     }
 
-    /// Return a mapping of `memory_region` names to `Declaration`s.
-    #[getter]
-    fn declarations(&self) -> HashMap<String, Declaration> {
-        self.memory_regions
-            .iter()
-            .map(|(name, descriptor)| {
-                (
-                    name.clone(),
-                    Declaration {
-                        name: name.clone(),
-                        size: descriptor.size.clone(),
-                        sharing: descriptor.sharing.clone(),
-                    },
-                )
-            })
-            .collect()
+    /// Return a live, mutable view of the program's memory declarations, keyed by name.
+    ///
+    /// This is a view over the same data as `memory_regions`,
+    /// but the returned values are `Declaration`s rather than `MemoryRegion`s.
+    /// See the documentation on the `Program` class for important caveats about such views.
+    #[getter(declarations)]
+    fn py_declarations(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, Declaration> {
+        string_map_view(
+            slf,
+            |program| &program.memory_regions,
+            |program| &mut program.memory_regions,
+            |name, region: &MemoryRegion| Declaration {
+                name: name.to_string(),
+                size: region.size.clone(),
+                sharing: region.sharing.clone(),
+            },
+            |key, declaration: Declaration| {
+                check_key_matches_name("declaration", key, &declaration.name)?;
+                Ok(MemoryRegion {
+                    size: declaration.size,
+                    sharing: declaration.sharing,
+                })
+            },
+        )
     }
 
+    /// Return a live, mutable view of the program's memory regions, keyed by name.
+    ///
+    /// See the documentation on the `Program` class for important caveats about such views.
+    #[getter(memory_regions)]
+    fn py_memory_regions(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, MemoryRegion> {
+        string_map_view(
+            slf,
+            |program| &program.memory_regions,
+            |program| &mut program.memory_regions,
+            |_, region: &MemoryRegion| region.clone(),
+            |_, region: MemoryRegion| Ok(region),
+        )
+    }
+
+    /// Replace all of the program's memory regions with the entries of the given mapping.
     #[setter(memory_regions)]
-    fn set_memory_regions(&mut self, memory_regions: IndexMap<String, MemoryRegion>) {
-        self.memory_regions = memory_regions;
+    fn set_memory_regions(
+        slf: &Bound<'_, Self>,
+        #[gen_stub(override_type(
+            type_repr = "typing.Mapping[builtins.str, MemoryRegion]",
+            imports = ("builtins", "typing"),
+        ))]
+        memory_regions: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        replace_string_map(
+            slf,
+            memory_regions,
+            |program| &mut program.memory_regions,
+            |_, region: MemoryRegion| Ok(region),
+        )
     }
 
-    #[gen_stub(override_return_type(
-        type_repr = "builtins.dict[builtins.str, _quil.instructions.Waveform]",
-        imports = ("quil._quil", "builtins"),
-    ))]
-    #[getter]
-    fn waveforms(&self) -> IndexMap<String, Waveform> {
-        self.waveforms.clone()
+    /// Return a live, mutable view of the program's waveform definitions, keyed by name.
+    ///
+    /// See the documentation on the `Program` class for important caveats about such views.
+    #[getter(waveforms)]
+    fn py_waveforms(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, Waveform> {
+        string_map_view(
+            slf,
+            |program| &program.waveforms,
+            |program| &mut program.waveforms,
+            |_, waveform: &Waveform| waveform.clone(),
+            |_, waveform: Waveform| Ok(waveform),
+        )
     }
 
+    /// Replace all of the program's waveforms with the entries of the given mapping.
     #[setter(waveforms)]
     fn set_waveforms(
-        &mut self,
+        slf: &Bound<'_, Self>,
         #[gen_stub(override_type(
             type_repr = "typing.Mapping[builtins.str, _quil.instructions.Waveform]",
-            imports = ("quil._quil", "typing"),
+            imports = ("quil._quil", "builtins", "typing"),
         ))]
-        waveforms: IndexMap<String, Waveform>,
-    ) {
-        // Note: at present, adding/removing waveforms does not otherwise impact instructions,
-        // but if that changes, we should route modifications through `Program::add_instruction`.
-        self.waveforms = waveforms;
+        waveforms: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        replace_string_map(
+            slf,
+            waveforms,
+            |program| &mut program.waveforms,
+            |_, waveform: Waveform| Ok(waveform),
+        )
     }
 
+    /// Returns a live, mutable view of the program's gate definitions, keyed by name.
+    ///
+    /// See the documentation on the `Program` class for important caveats about such views.
+    ///
+    /// A `GateDefinition` can only be stored under its own `name`;
+    /// attempting to store it under another key raises a `ValueError`.
+    #[getter(gate_definitions)]
+    fn py_gate_definitions(
+        slf: Bound<'_, Self>,
+    ) -> views::MutableMappingOf<String, GateDefinition> {
+        string_map_view(
+            slf,
+            |program| &program.gate_definitions,
+            |program| &mut program.gate_definitions,
+            |_, definition: &GateDefinition| definition.clone(),
+            store_gate_definition,
+        )
+    }
+
+    /// Replace all of the program's gate definitions with the entries of the given mapping.
+    ///
+    /// A `GateDefinition` can only be stored under its own `name`;
+    /// attempting to store it under another key raises a `ValueError`.
     #[setter(gate_definitions)]
-    fn set_gate_definitions(&mut self, gate_definitions: IndexMap<String, GateDefinition>) {
-        self.gate_definitions = gate_definitions;
+    fn set_gate_definitions(
+        slf: &Bound<'_, Self>,
+        #[gen_stub(override_type(
+            type_repr = "typing.Mapping[builtins.str, _quil.instructions.GateDefinition]",
+            imports = ("quil._quil", "builtins", "typing"),
+        ))]
+        gate_definitions: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        replace_string_map(
+            slf,
+            gate_definitions,
+            |program| &mut program.gate_definitions,
+            store_gate_definition,
+        )
     }
 
+    /// Return a live, mutable view of the program's circuit definitions, keyed by name.
+    ///
+    /// See the documentation on the `Program` class for important caveats about such views.
+    ///
+    /// A `CircuitDefinition` can only be stored under its own `name`;
+    /// attempting to store it under another key raises a `ValueError`.
+    #[getter(circuits)]
+    fn py_circuits(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, CircuitDefinition> {
+        string_map_view(
+            slf,
+            |program| &program.circuits,
+            |program| &mut program.circuits,
+            |_, circuit: &CircuitDefinition| circuit.clone(),
+            store_circuit_definition,
+        )
+    }
+
+    /// Replace all of the program's circuit definitions with the entries of the given mapping.
+    ///
+    /// A `CircuitDefinition` can only be stored under its own `name`;
+    /// attempting to store it under another key raises a `ValueError`.
     #[setter(circuits)]
-    fn set_circuits(&mut self, circuits: IndexMap<String, CircuitDefinition>) {
-        self.circuits = circuits;
+    fn set_circuits(
+        slf: &Bound<'_, Self>,
+        #[gen_stub(override_type(
+            type_repr = "typing.Mapping[builtins.str, _quil.instructions.CircuitDefinition]",
+            imports = ("quil._quil", "builtins", "typing"),
+        ))]
+        circuits: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        replace_string_map(
+            slf,
+            circuits,
+            |program| &mut program.circuits,
+            store_circuit_definition,
+        )
     }
 
-    /// Returns a live, mutable view over the program's instructions.
+    /// Return a live, mutable view over the program's instructions.
     ///
     /// The return value is a `collections.abc.MutableSequence` over the instructions
     /// that reflects later changes to the program.
@@ -785,6 +899,96 @@ impl Program {
 
         Ok(())
     }
+}
+
+/// A view of a program's [`IndexMap<String, S>`] field as a live,
+/// mutable Python mapping whose values are of type `V`.
+///
+/// The `store` function converts a value from Python into the stored type
+/// and is the place to enforce that a value's own name matches the key it is stored under;
+/// it is called for every entry of a batch before any of them are stored.
+fn string_map_view<S: 'static, V, VI>(
+    slf: Bound<'_, Program>,
+    map: fn(&Program) -> &IndexMap<String, S>,
+    map_mut: fn(&mut Program) -> &mut IndexMap<String, S>,
+    view: fn(&str, &S) -> V,
+    store: fn(&str, VI) -> PyResult<S>,
+) -> views::MutableMappingOf<String, V>
+where
+    V: for<'py> IntoPyObject<'py> + Send + 'static,
+    VI: for<'py> FromPyObjectOwned<'py> + 'static,
+{
+    views::MutableMappingOf::new(
+        slf,
+        move |program: &Program| map(program).len(),
+        move |program: &Program, key: &String| map(program).get(key).map(|value| view(key, value)),
+        move |program: &Program| map(program).keys().cloned().collect(),
+        move |program: &mut Program, pairs: Vec<(String, VI)>| {
+            let entries = pairs
+                .into_iter()
+                .map(|(key, value)| {
+                    let value = store(&key, value)?;
+                    Ok((key, value))
+                })
+                .collect::<PyResult<Vec<_>>>()?;
+            map_mut(program).extend(entries);
+            Ok(())
+        },
+        move |program: &mut Program, key: &String| {
+            map_mut(program)
+                .shift_remove(key)
+                .map(|value| view(key, &value))
+        },
+    )
+}
+
+/// Replace the contents of a program's [`IndexMap<String, S>`] field
+/// with the entries of a Python mapping (or iterable of pairs).
+///
+/// The entries are all converted and checked before the program is borrowed,
+/// so the program is unchanged if any of them is invalid,
+/// and it is safe to assign a view of the program's own data back to it.
+fn replace_string_map<S, VI>(
+    slf: &Bound<'_, Program>,
+    entries: &Bound<'_, PyAny>,
+    map_mut: fn(&mut Program) -> &mut IndexMap<String, S>,
+    store: fn(&str, VI) -> PyResult<S>,
+) -> PyResult<()>
+where
+    VI: for<'py> FromPyObjectOwned<'py>,
+{
+    let entries = views::collect_pairs(entries)?
+        .into_iter()
+        .map(|(key, value)| {
+            let key = key.extract::<String>()?;
+            let value = value.extract::<VI>().map_err(Into::into)?;
+            let value = store(&key, value)?;
+            Ok((key, value))
+        })
+        .collect::<PyResult<IndexMap<_, _>>>()?;
+    *map_mut(&mut *slf.try_borrow_mut()?) = entries;
+    Ok(())
+}
+
+/// Check that a value stored under `key` has the same name as that key.
+fn check_key_matches_name(kind: &str, key: &str, name: &str) -> PyResult<()> {
+    if key == name {
+        Ok(())
+    } else {
+        Err(PyValueError::new_err(format!(
+            "cannot store {kind} named {name:?} under the key {key:?}; the name and key must match"
+        )))
+    }
+}
+
+fn store_gate_definition(key: &str, definition: GateDefinition) -> PyResult<GateDefinition> {
+    check_key_matches_name("gate definition", key, &definition.name)?;
+    Ok(definition)
+}
+
+fn store_circuit_definition(key: &str, circuit: CircuitDefinition) -> PyResult<CircuitDefinition> {
+    check_key_matches_name("circuit definition", key, &circuit.name)?;
+    Ok(circuit)
 }
 
 /// Backwards-compatible trailing argument type for the `wrap_in_loop` function.

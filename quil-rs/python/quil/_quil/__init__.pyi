@@ -94,6 +94,12 @@ class _Mapping:
         r"""
         Return `True` if the mapping has an entry for `key`, otherwise `False`.
         """
+    def __eq__(self, other: typing.Any) -> typing.Any:
+        r"""
+        Compare equal to any `Mapping` with the same items, as `collections.abc.Mapping.__eq__` does.
+        
+        By "same item", we mean that they compare equal, not that they are the same object.
+        """
     def __getitem__(self, key: typing.Any) -> typing.Any:
         r"""
         Return the value for `key` if it is present, otherwise raise `KeyError`.
@@ -244,7 +250,13 @@ class _Sequence:
     Some classes in `quil` return this type to provide idiomatic and optimized data access.
     """
     def __contains__(self, value: typing.Any) -> builtins.bool: ...
-    def __eq__(self, other: typing.Any) -> builtins.bool: ...
+    def __eq__(self, other: typing.Any) -> builtins.bool:
+        r"""
+        Compare equal to any `Sequence` with the same items in the same order,
+        as `collections.abc.Sequence.__eq__` does.
+        
+        By "same item", we mean that they compare equal, not that they are the same object.
+        """
     def __getitem__(self, index: builtins.int | slice) -> typing.Any | collections.abc.Sequence[typing.Any]: ...
     def __iter__(self) -> SequenceIterator: ...
     def __len__(self) -> builtins.int: ...

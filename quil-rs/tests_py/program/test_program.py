@@ -1,4 +1,4 @@
-from collections.abc import Iterable, MutableSequence, Sequence
+from collections.abc import Iterable, Mapping, MutableMapping, MutableSequence, Sequence
 import inspect
 import pickle
 from typing import Optional
@@ -188,6 +188,171 @@ class TestMutableInstructions:
         assert list(program.instructions) == initial * 2
         program.instructions[:] = program.instructions
         assert list(program.instructions) == initial * 2
+
+
+DEFINITIONS = """
+DECLARE ro BIT[2]
+DECLARE theta REAL
+DEFGATE FOO AS MATRIX:
+    0, 1
+    1, 0
+
+DEFGATE BAR AS MATRIX:
+    1, 0
+    0, 1
+
+DEFCIRCUIT CIRC:
+    X 0
+
+DEFWAVEFORM wf:
+    1.0, 2.0
+"""
+
+# The name of each property, and the keys that `DEFINITIONS` puts in it.
+MAPPINGS = {
+    "declarations": ["ro", "theta"],
+    "memory_regions": ["ro", "theta"],
+    "gate_definitions": ["FOO", "BAR"],
+    "circuits": ["CIRC"],
+    "waveforms": ["wf"],
+}
+
+
+@pytest.fixture
+def definitions():
+    return Program.parse(DEFINITIONS)
+
+
+@pytest.mark.parametrize("name", MAPPINGS)
+class TestDefinitionMappings:
+    """Tests for the live `MutableMapping` properties of `Program`."""
+
+    def test_is_mutable_mapping(self, definitions: Program, name: str):
+        view = getattr(definitions, name)
+        assert isinstance(view, Mapping)
+        assert isinstance(view, MutableMapping)
+
+    def test_reads(self, definitions: Program, name: str):
+        view = getattr(definitions, name)
+        keys = MAPPINGS[name]
+        assert len(view) == len(keys)
+        assert list(view) == keys
+        assert list(view.keys()) == keys
+        assert all(key in view for key in keys)
+        assert "missing" not in view
+        assert 3 not in view
+        assert view.get("missing") is None
+        assert list(view.items()) == [(key, view[key]) for key in keys]
+        assert list(view.values()) == [view[key] for key in keys]
+        with pytest.raises(KeyError):
+            view["missing"]
+        assert dict(view) == view
+
+    def test_is_live(self, definitions: Program, name: str):
+        view = getattr(definitions, name)
+        keys = view.keys()
+        value = view[MAPPINGS[name][0]]
+        del view[MAPPINGS[name][0]]
+        assert len(view) == len(MAPPINGS[name]) - 1
+        assert MAPPINGS[name][0] not in keys
+        assert getattr(definitions, name) == view
+
+        view[MAPPINGS[name][0]] = value
+        assert MAPPINGS[name][0] in keys
+
+    def test_delete_and_pop(self, definitions: Program, name: str):
+        view = getattr(definitions, name)
+        key = MAPPINGS[name][0]
+        value = view[key]
+        assert view.pop(key) == value
+        assert key not in view
+        assert view.pop(key, "default") == "default"
+        with pytest.raises(KeyError):
+            view.pop(key)
+        with pytest.raises(KeyError):
+            del view[key]
+
+    def test_clear(self, definitions: Program, name: str):
+        view = getattr(definitions, name)
+        view.clear()
+        assert len(view) == 0
+        assert len(getattr(definitions, name)) == 0
+
+
+@pytest.mark.parametrize("name", [name for name in MAPPINGS if name != "declarations"])
+class TestAssignableDefinitionMappings:
+    """Tests for the properties of `Program` that can be assigned a new mapping."""
+
+    def test_replace_via_property(self, definitions: Program, name: str):
+        other = Program.parse(DEFINITIONS)
+        view = getattr(definitions, name)
+        del view[MAPPINGS[name][0]]
+        setattr(definitions, name, getattr(other, name))
+        assert definitions == other
+
+    def test_assigning_own_view_is_a_no_op(self, definitions: Program, name: str):
+        before = definitions.copy()
+        setattr(definitions, name, getattr(definitions, name))
+        assert definitions == before
+
+
+def test_declarations_cannot_be_assigned(definitions: Program):
+    # `declarations` is a view over `memory_regions`, so assign to that instead.
+    with pytest.raises(AttributeError):
+        definitions.declarations = {}
+
+
+class TestDefinitionMappingValidation:
+    def test_mismatched_names_are_rejected_without_changes(self, definitions: Program):
+        before = definitions.copy()
+        foo = definitions.gate_definitions["FOO"]
+        circuit = definitions.circuits["CIRC"]
+        declaration = definitions.declarations["ro"]
+        for modify in (
+            lambda: definitions.gate_definitions.__setitem__("OTHER", foo),
+            lambda: definitions.gate_definitions.update({"FOO": foo, "OTHER": foo}),
+            lambda: definitions.circuits.__setitem__("OTHER", circuit),
+            lambda: definitions.declarations.__setitem__("other", declaration),
+            lambda: setattr(definitions, "gate_definitions", {"OTHER": foo}),
+            lambda: setattr(definitions, "circuits", {"OTHER": circuit}),
+        ):
+            with pytest.raises(ValueError):
+                modify()
+        assert definitions == before
+
+    def test_invalid_types_are_rejected_without_changes(self, definitions: Program):
+        before = definitions.copy()
+        for modify in (
+            lambda: definitions.gate_definitions.__setitem__("FOO", "not a gate definition"),
+            lambda: definitions.gate_definitions.__setitem__(3, definitions.gate_definitions["FOO"]),
+            lambda: setattr(definitions, "waveforms", {"wf": 3}),
+            lambda: setattr(definitions, "memory_regions", 3),
+        ):
+            with pytest.raises((TypeError, ValueError)):
+                modify()
+        assert definitions == before
+
+    def test_declarations_and_memory_regions_are_the_same_data(self, definitions: Program):
+        definitions.declarations["count"] = Declaration("count", ScalarType.INTEGER)
+        assert "count" in definitions.memory_regions
+        assert "count" in definitions.to_quil()
+
+        del definitions.memory_regions["count"]
+        assert "count" not in definitions.declarations
+
+    def test_matches_add_instruction(self, definitions: Program):
+        view = definitions.declarations
+        definitions.add_instruction(Declaration("later", ScalarType.BIT))
+        assert "later" in view
+
+        definitions.gate_definitions["FOO"] = definitions.gate_definitions["FOO"]
+        assert list(definitions.gate_definitions) == ["FOO", "BAR"]
+
+    def test_update_from_other_program(self, definitions: Program):
+        other = Program.parse("DEFGATE BAZ AS MATRIX:\n    1, 0\n    0, 1\n")
+        definitions.gate_definitions.update(other.gate_definitions)
+        definitions.gate_definitions |= {}
+        assert list(definitions.gate_definitions) == ["FOO", "BAR", "BAZ"]
 
 
 def test_construction():

@@ -89,7 +89,9 @@ pub(crate) mod sequence;
 
 use pyo3::prelude::*;
 
-pub(crate) use mapping::{Mapping, MappingIterator, MutableMapping};
+pub(crate) use mapping::{
+    collect_pairs, Mapping, MappingIterator, MutableMapping, MutableMappingOf,
+};
 pub(crate) use sequence::{
     IteratorOf, MutableSequence, MutableSequenceOf, Sequence, SequenceIterator,
 };

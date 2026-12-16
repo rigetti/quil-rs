@@ -551,6 +551,10 @@ impl Sequence {
         Ok(count)
     }
 
+    /// Compare equal to any `Sequence` with the same items in the same order,
+    /// as `collections.abc.Sequence.__eq__` does.
+    ///
+    /// By "same item", we mean that they compare equal, not that they are the same object.
     fn __eq__(&self, py: Python<'_>, other: Bound<'_, PyAny>) -> PyResult<bool> {
         let Ok(other_len) = other.len() else {
             return Ok(false);

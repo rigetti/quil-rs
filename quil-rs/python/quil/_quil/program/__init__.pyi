@@ -469,6 +469,15 @@ class Program:
     These views are live: they reflect later changes to the `Program`'s instructions,
     so you should wrap them in `list()` if you want a snapshot of the instructions at that time.
     
+    Similarly, the properties for the program's definitions
+    (`declarations`, `memory_regions`, `waveforms`, `gate_definitions`, and `circuits`)
+    return live `collections.abc.MutableMapping`s that behave much like a `dict`,
+    so you should wrap them in `dict()` if you want a snapshot.
+    Each value must be stored under its own name:
+    for instance, `program.gate_definitions["FOO"] = definition`
+    raises a `ValueError` unless `definition.name == "FOO"`.
+    If you modify a mapping while iterating over it, which entries are visited is unspecified.
+    
     ### Read-Only Views, Copies, and Mutability
     
     Many of these views are read-only, and you cannot modify the underlying `Program` via them.
@@ -603,26 +612,58 @@ class Program:
     @calibrations.setter
     def calibrations(self, value: CalibrationSet) -> None: ...
     @property
-    def circuits(self) -> builtins.dict[builtins.str, instructions.CircuitDefinition]: ...
-    @circuits.setter
-    def circuits(self, value: typing.Mapping[builtins.str, instructions.CircuitDefinition]) -> None: ...
-    @property
-    def declarations(self) -> builtins.dict[builtins.str, instructions.Declaration]:
+    def circuits(self) -> collections.abc.MutableMapping[builtins.str, instructions.CircuitDefinition]:
         r"""
-        Return a mapping of `memory_region` names to `Declaration`s.
+        Return a live, mutable view of the program's circuit definitions, keyed by name.
+        
+        See the documentation on the `Program` class for important caveats about such views.
+        
+        A `CircuitDefinition` can only be stored under its own `name`;
+        attempting to store it under another key raises a `ValueError`.
+        """
+    @circuits.setter
+    def circuits(self, value: typing.Mapping[builtins.str, _quil.instructions.CircuitDefinition]) -> None:
+        r"""
+        Replace all of the program's circuit definitions with the entries of the given mapping.
+        
+        A `CircuitDefinition` can only be stored under its own `name`;
+        attempting to store it under another key raises a `ValueError`.
+        """
+    @property
+    def declarations(self) -> collections.abc.MutableMapping[builtins.str, instructions.Declaration]:
+        r"""
+        Return a live, mutable view of the program's memory declarations, keyed by name.
+        
+        This is a view over the same data as `memory_regions`,
+        but the returned values are `Declaration`s rather than `MemoryRegion`s.
+        See the documentation on the `Program` class for important caveats about such views.
         """
     @property
     def frames(self) -> FrameSet: ...
     @frames.setter
     def frames(self, value: FrameSet) -> None: ...
     @property
-    def gate_definitions(self) -> builtins.dict[builtins.str, instructions.GateDefinition]: ...
+    def gate_definitions(self) -> collections.abc.MutableMapping[builtins.str, instructions.GateDefinition]:
+        r"""
+        Returns a live, mutable view of the program's gate definitions, keyed by name.
+        
+        See the documentation on the `Program` class for important caveats about such views.
+        
+        A `GateDefinition` can only be stored under its own `name`;
+        attempting to store it under another key raises a `ValueError`.
+        """
     @gate_definitions.setter
-    def gate_definitions(self, value: typing.Mapping[builtins.str, instructions.GateDefinition]) -> None: ...
+    def gate_definitions(self, value: typing.Mapping[builtins.str, _quil.instructions.GateDefinition]) -> None:
+        r"""
+        Replace all of the program's gate definitions with the entries of the given mapping.
+        
+        A `GateDefinition` can only be stored under its own `name`;
+        attempting to store it under another key raises a `ValueError`.
+        """
     @property
     def instructions(self) -> collections.abc.MutableSequence[instructions.Instruction]:
         r"""
-        Returns a live, mutable view over the program's instructions.
+        Return a live, mutable view over the program's instructions.
         
         The return value is a `collections.abc.MutableSequence` over the instructions
         that reflects later changes to the program.
@@ -648,17 +689,33 @@ class Program:
         and will raise an error if any other instruction kind is provided.
         """
     @property
-    def memory_regions(self) -> builtins.dict[builtins.str, MemoryRegion]: ...
+    def memory_regions(self) -> collections.abc.MutableMapping[builtins.str, MemoryRegion]:
+        r"""
+        Return a live, mutable view of the program's memory regions, keyed by name.
+        
+        See the documentation on the `Program` class for important caveats about such views.
+        """
     @memory_regions.setter
-    def memory_regions(self, value: typing.Mapping[builtins.str, MemoryRegion]) -> None: ...
+    def memory_regions(self, value: typing.Mapping[builtins.str, MemoryRegion]) -> None:
+        r"""
+        Replace all of the program's memory regions with the entries of the given mapping.
+        """
     @property
     def pragma_extern_map(self) -> builtins.dict[typing.Optional[builtins.str], builtins.list[_quil.instructions.Instruction]]: ...
     @property
     def used_qubits(self) -> builtins.set[_quil.instructions.Qubit]: ...
     @property
-    def waveforms(self) -> builtins.dict[builtins.str, _quil.instructions.Waveform]: ...
+    def waveforms(self) -> collections.abc.MutableMapping[builtins.str, instructions.Waveform]:
+        r"""
+        Return a live, mutable view of the program's waveform definitions, keyed by name.
+        
+        See the documentation on the `Program` class for important caveats about such views.
+        """
     @waveforms.setter
-    def waveforms(self, value: typing.Mapping[builtins.str, _quil.instructions.Waveform]) -> None: ...
+    def waveforms(self, value: typing.Mapping[builtins.str, _quil.instructions.Waveform]) -> None:
+        r"""
+        Replace all of the program's waveforms with the entries of the given mapping.
+        """
     def __add__(self, rhs: Program) -> Program: ...
     def __eq__(self, other: builtins.object, /) -> builtins.bool: ...
     def __getstate__(self) -> bytes:

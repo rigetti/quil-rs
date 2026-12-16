@@ -112,6 +112,15 @@ type Result<T> = std::result::Result<T, ProgramError>;
 /// These views are live: they reflect later changes to the `Program`'s instructions,
 /// so you should wrap them in `list()` if you want a snapshot of the instructions at that time.
 ///
+/// Similarly, the properties for the program's definitions
+/// (`declarations`, `memory_regions`, `waveforms`, `gate_definitions`, and `circuits`)
+/// return live `collections.abc.MutableMapping`s that behave much like a `dict`,
+/// so you should wrap them in `dict()` if you want a snapshot.
+/// Each value must be stored under its own name:
+/// for instance, `program.gate_definitions["FOO"] = definition`
+/// raises a `ValueError` unless `definition.name == "FOO"`.
+/// If you modify a mapping while iterating over it, which entries are visited is unspecified.
+///
 /// ### Read-Only Views, Copies, and Mutability
 ///
 /// Many of these views are read-only, and you cannot modify the underlying `Program` via them.
@@ -244,15 +253,10 @@ pub struct Program {
     pub extern_pragma_map: ExternPragmaMap,
     #[pyo3(get)]
     pub frames: FrameSet,
-    #[pyo3(get)]
     pub memory_regions: IndexMap<String, MemoryRegion>,
     pub waveforms: IndexMap<String, Waveform>,
-    #[pyo3(get)]
     pub gate_definitions: IndexMap<String, GateDefinition>,
-    #[pyo3(get)]
     pub circuits: IndexMap<String, CircuitDefinition>,
-    // This has a manually defined getter in the Python bindings, returning a `Sequence`
-    // view rather than cloning into a `list`.
     pub(crate) instructions: Vec<Instruction>,
     // private field used for caching operations
     #[pyo3(get)]

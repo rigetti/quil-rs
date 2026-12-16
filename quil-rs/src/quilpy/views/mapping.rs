@@ -140,6 +140,26 @@ pub(crate) fn register_abcs(py: Python<'_>) -> PyResult<()> {
     Ok(())
 }
 
+/// Collect the `(key, value)` pairs of a Python mapping or of an iterable of pairs,
+/// as `dict.update` does.
+pub(crate) fn collect_pairs<'py>(
+    other: &Bound<'py, PyAny>,
+) -> PyResult<Vec<(Bound<'py, PyAny>, Bound<'py, PyAny>)>> {
+    let mut pairs = Vec::new();
+    if other.hasattr("keys")? {
+        for key in other.call_method0("keys")?.try_iter()? {
+            let key = key?;
+            let value = other.get_item(&key)?;
+            pairs.push((key, value));
+        }
+    } else {
+        for pair in other.try_iter()? {
+            pairs.push(pair?.extract()?);
+        }
+    }
+    Ok(pairs)
+}
+
 /// How a [`Mapping`] gets the keys to iterate over.
 #[derive(Clone)]
 enum KeySource {
@@ -219,7 +239,6 @@ where
     /// Create a new `MappingOf` over data owned by a Python object.
     ///
     /// See the module documentation for the meaning of each closure.
-    #[allow(dead_code)] // Not yet used outside of tests.
     pub(crate) fn new<T, Q, L, G, Ks>(owner: Bound<'_, T>, len: L, get: G, keys: Ks) -> Self
     where
         T: PyClass + Sync,
@@ -417,6 +436,25 @@ impl Mapping {
         })
     }
 
+    /// Compare equal to any `Mapping` with the same items, as `collections.abc.Mapping.__eq__` does.
+    ///
+    /// By "same item", we mean that they compare equal, not that they are the same object.
+    fn __eq__(&self, py: Python<'_>, other: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+        let abc_mapping = py.import("collections.abc")?.getattr("Mapping")?;
+        if !other.is_instance(&abc_mapping)? {
+            return Ok(py.NotImplemented());
+        }
+        let mine = PyDict::new(py);
+        for key in self.keys.snapshot(py)? {
+            let key = key.into_bound(py);
+            if let Some(value) = self.lookup(py, &key)? {
+                mine.set_item(key, value)?;
+            }
+        }
+        let theirs = py.get_type::<PyDict>().call1((other,))?;
+        mine.eq(theirs)?.into_py_any(py)
+    }
+
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
         let mut items = Vec::new();
         for key in self.keys.snapshot(py)? {
@@ -501,7 +539,6 @@ where
     /// Both keys and values are converted before the owner is borrowed,
     /// so `insert` is only called with valid conversions
     /// (but must still check any other requirements of the whole batch before changing anything).
-    #[allow(dead_code)] // Not yet used outside of tests.
     pub(crate) fn new<T, Q, VI, L, G, Ks, I, R>(
         owner: Bound<'_, T>,
         len: L,
@@ -714,21 +751,13 @@ impl MutableMapping {
         other: Option<Bound<'_, PyAny>>,
         kwargs: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<()> {
-        let mut pairs = Vec::new();
-        if let Some(other) = other {
-            if other.hasattr("keys")? {
-                for key in other.call_method0("keys")?.try_iter()? {
-                    let key = key?;
-                    let value = other.get_item(&key)?;
-                    pairs.push((key.unbind(), value.unbind()));
-                }
-            } else {
-                for pair in other.try_iter()? {
-                    let (key, value): (Bound<'_, PyAny>, Bound<'_, PyAny>) = pair?.extract()?;
-                    pairs.push((key.unbind(), value.unbind()));
-                }
-            }
-        }
+        let mut pairs = match other {
+            Some(other) => collect_pairs(&other)?
+                .into_iter()
+                .map(|(key, value)| (key.unbind(), value.unbind()))
+                .collect(),
+            None => Vec::new(),
+        };
         if let Some(kwargs) = kwargs {
             pairs.extend(
                 kwargs
@@ -906,6 +935,14 @@ mod tests {
             let (_owner, mapping) = make(py, &[("a", 1), ("b", 2)]);
             let base = mapping.as_super().get();
             assert_eq!(base.__repr__(py).unwrap(), "{'a': 1, 'b': 2}");
+
+            let eq =
+                |other: Bound<'_, PyAny>| base.__eq__(py, &other).unwrap().extract::<bool>(py).ok();
+            assert_eq!(eq(dict(py, &[("b", 2), ("a", 1)])), Some(true));
+            assert_eq!(eq(dict(py, &[("a", 1)])), Some(false));
+            assert_eq!(eq(dict(py, &[("a", 1), ("b", 3)])), Some(false));
+            // Not a mapping, so `NotImplemented` (which is not a `bool`).
+            assert_eq!(eq(py.None().into_bound(py)), None);
         });
     }
 
