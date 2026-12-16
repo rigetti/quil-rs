@@ -6,37 +6,29 @@
 //! can be provided to Python users via the [`Sequence`] Python class,
 //! which implements the `Sequence` protocol, so from a Python user's perspective
 //! it behaves much like a `list`, except that it does not provide mutation operations.
+//! [`MutableSequenceOf`] and the [`MutableSequence`] class add the `MutableSequence` operations,
+//! and [`IteratorOf`] provides a plain iterator when random access is not needed.
 //!
-//! Views come in two flavors, each of which has a constructor for `frozen` vs mutable owner types:
+//! These types usually must know the current length of the underlying collection.
+//! Views therefore come in two flavors:
 //!
-//! * *fixed* views ([`SequenceOf::new_fixed`]) hold a static length stored at construction time
+//! * *fixed* views ([`SequenceOf::new_fixed`]) capture the length once at construction time,
+//!   which makes view operations more efficient,
 //!   and are appropriate when the collection cannot change length while the view is alive;
-//! * *live* views ([`SequenceOf::new_live`]) look up the collection length on every operation
-//!   and so allow the view to reflect mutation that impact the underlying collection length.
+//! * *live* views ([`SequenceOf::new_live`]) re-read the length on every operation,
+//!   at a slight performance cost that essentially amounts to a vtable indirection,
+//!   and so reflect changes to the underlying collection's length.
 //!
-//! Note that whether a view should be fixed or live is independent whether the type is frozen:
+//! Each flavor has a constructor for `frozen` and for mutable owner types;
+//! see the [parent module's](super) documentation for details on runtime borrow checking
+//! and how it affects the views in this module.
+//!
+//! Whether a view should be fixed or live is independent of whether the owner type is frozen:
 //! a [`pyo3::PyClass<Frozen = True>`] _can_ be mutated, if it handles runtime borrow checking.
 //! You must choose between a fixed or live view based on the semantics of the collection exposed.
 //! Furthermore, _fixed_ vs _live_ is only in terms of the collection's length,
 //! as it is up to the provided closure to determine what item to return for a given index.
-//!
-//!
-//!
-//!
-//! The different constructors for each flavor are provided for efficiency,
-//! so you only need to choose between fixed vs live based on the semantics of the collection.
-//!
-//! The constructor differences are mostly an optimization around runtime borrow checking,
-//!
-//! The types in this module provide efficient views over collections owned by a Python object,
-//! implementing the `Sequence` protocol in a manner meant to be idiomatic for Python users.
-//!
-//! These types usually must know the current length of the underlying collection.
-//! If the collection length cannot change after the object is constructed,
-//! that length can be captured once at construction time, making view operations more efficient.
-//! Conversely, if the collection can change, the view must re-read the length on each operation,
-//!
-//! at a slight performance cost to that essentially amounts to a vtable indirection.
+//! The constructor differences are only an optimization around runtime borrow checking.
 
 use std::marker::PhantomData;
 use std::ops::Range;

@@ -9,11 +9,11 @@ use pyo3::{
     PyClass,
 };
 
-/// Type-trickery to allow specialization of `SequenceOf`/`IteratorOf`
+/// Type-trickery to allow specialization of the sequence and mapping views
 /// for frozen vs. mutable owners.
 #[doc(hidden)]
 pub(crate) trait BorrowMode {
-    /// Run `f` on a shared reference to some Python-owened data,
+    /// Run `f` on a shared reference to some Python-owned data,
     /// using runtime borrowing if needed.
     fn with<T: PyClass<Frozen = Self> + Sync, R>(
         py: Python<'_>,

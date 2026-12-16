@@ -32,8 +32,8 @@
 //!     }
 //!
 //!     #[getter]
-//!     fn data<'py>(slf: &Bound<'py, Self>, py: Python<'py>) -> views::SequenceOf<i32> {
-//!         views::SequenceOf::new_fixed(slf, slf.get().data.len(), |obj: &Self, index| {
+//!     fn data<'py>(slf: &Bound<'py, Self>, py: Python<'py>) -> views::sequence::SequenceOf<i32> {
+//!         views::sequence::SequenceOf::new_fixed(slf, slf.get().data.len(), |obj: &Self, index| {
 //!             Ok(*obj.data.get(index))
 //!         })
 //!     }
@@ -77,8 +77,7 @@
 //! as written, because the `Vec<i32>` extraction happens before PyO3 delegates to the method body,
 //! it would not attempt to borrow `a` until after the iterator has been dropped.
 //!
-//!
-//! Typically, PyO3 handles this check for us using Python's referencing counting system,
+//! Typically, PyO3 handles this check for us using Python's reference counting system,
 //! but it allows us to opt-out of this runtime borrow checking using `#[pyclass(frozen)]`,
 //! in which case we cannot get a mutable reference to the data from a Python object instance.
 //! The upshot is that we can reference the data without interacting with the Python interpreter,
