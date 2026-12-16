@@ -1,10 +1,10 @@
 //! Create and manipulate live `collections.abc.Mapping`/`MutableMapping` views exposed to Python.
 //!
-//! This is the mapping counterpart to [`super::iter`]:
+//! This is the mapping counterpart to [`super::sequence`]:
 //! [`MappingOf`] and [`MutableMappingOf`] allow functions to wrap closures
 //! that read from (and write to) a collection owned by some Python object
 //! and send them to Python via the [`Mapping`] and [`MutableMapping`] classes.
-//! See that module's documentation for
+//! See the [parent module's](super) documentation for
 //! the details of runtime borrow checking and of the owner types supported;
 //! the same [`BorrowMode`] machinery is used here.
 //!
@@ -23,7 +23,7 @@
 //!
 //! # Liveness and Iteration
 //!
-//! Unlike the [`super::iter::SequenceOf`] and [`super::iter::MutableSequenceOf`] types,
+//! Unlike the [`super::sequence::SequenceOf`] and [`super::sequence::MutableSequenceOf`] types,
 //! these views are always live, as there is limited room for optimization for static mappings.
 //!
 //! Iteration is not live: we can't derive an iterator from the underlying collection
@@ -52,7 +52,7 @@
 //! The indexing/`get` methods on these classes return **a new Python object** for each value,
 //! not a reference to the underlying data, so the returned object cannot be modified in-place.
 //! This is the same restriction we see elsewhere with PyO3 bindings,
-//! and applies to [`super::iter::SequenceOf`] and [`super::iter::MutableSequenceOf`] as well.
+//! and applies to [`super::sequence::SequenceOf`] and [`super::sequence::MutableSequenceOf`] as well.
 //!
 //! For a mapping, it's not uncommon for the collection's keys to be derived from values,
 //! such as a `d: dict[str, V]` where `d[k].name == k` is an invariant of the collection.
@@ -107,7 +107,7 @@ use pyo3_stub_gen::{
     PyStubType, TypeInfo,
 };
 
-use super::iter::BorrowMode;
+use super::borrow::BorrowMode;
 
 /// Returns the number of entries.
 type LenFn = dyn for<'py> Fn(Python<'py>) -> PyResult<usize> + Send + Sync;

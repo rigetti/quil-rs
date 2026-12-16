@@ -31,7 +31,7 @@ use crate::{
         Gate, Instruction, ParseInstructionError, PauliGate, PauliSum, PauliTerm, Qubit,
     },
     quil::Quil,
-    quilpy::{errors, iter, py_deprecated, Migrate},
+    quilpy::{errors, py_deprecated, views, Migrate},
     Program,
 };
 
@@ -559,9 +559,9 @@ impl PauliTerm {
     /// This behavior is expected to change in a future version of PyQuil,
     /// but for now, users can use `term.iter_all()` to iterate over all arguments,
     /// in their `(str, PauliGate)` form.
-    fn __iter__(slf: Bound<'_, Self>) -> iter::IteratorOf<(u64, String)> {
+    fn __iter__(slf: Bound<'_, Self>) -> views::IteratorOf<(u64, String)> {
         let len = slf.get().arguments.len();
-        iter::IteratorOf::new(slf, len, |term, index| {
+        views::IteratorOf::new(slf, len, |term, index| {
             term.arguments
                 .get(index)
                 .map(|(gate, qubit)| {
@@ -578,9 +578,9 @@ impl PauliTerm {
 
     /// Iterate over the `(op, arg)`s of this [`PauliTerm`],
     /// without attempting to convert the arguments into integers.
-    fn iter_all(slf: Bound<'_, Self>) -> iter::IteratorOf<(PauliGate, String)> {
+    fn iter_all(slf: Bound<'_, Self>) -> views::IteratorOf<(PauliGate, String)> {
         let len = slf.get().arguments.len();
-        iter::IteratorOf::new(slf, len, |term, index| {
+        views::IteratorOf::new(slf, len, |term, index| {
             Ok(term.arguments.get(index).cloned())
         })
     }
@@ -1547,9 +1547,9 @@ impl PauliSum {
     }
 
     /// Iterate over the [`PauliTerm`]s in this [`PauliSum`].
-    fn __iter__(slf: Bound<'_, Self>) -> iter::IteratorOf<PauliTerm> {
+    fn __iter__(slf: Bound<'_, Self>) -> views::IteratorOf<PauliTerm> {
         let len = slf.get().terms.len();
-        iter::IteratorOf::new(slf, len, |sum, index| Ok(sum.terms.get(index).cloned()))
+        views::IteratorOf::new(slf, len, |sum, index| Ok(sum.terms.get(index).cloned()))
     }
 
     fn __add__<'py>(

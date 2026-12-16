@@ -26,7 +26,7 @@ use crate::{
         Target, TargetPlaceholder, Waveform,
     },
     quil::Quil,
-    quilpy::{errors, impl_to_quil, iter, py_deprecated},
+    quilpy::{errors, impl_to_quil, py_deprecated, views},
 };
 
 use super::{
@@ -214,8 +214,8 @@ impl Program {
     #[getter(instructions)]
     fn py_instructions(
         slf: Bound<'_, Self>,
-    ) -> iter::MutableSequenceOf<Instruction, AnyInstruction> {
-        iter::MutableSequenceOf::new(
+    ) -> views::MutableSequenceOf<Instruction, AnyInstruction> {
+        views::MutableSequenceOf::new(
             slf,
             |program| program.instructions.len(),
             |program, index| Ok(program.instructions.get(index).cloned()),
@@ -258,7 +258,7 @@ impl Program {
     #[getter(body_instructions)]
     fn py_body_instructions(
         slf: Bound<'_, Self>,
-    ) -> iter::MutableSequenceOf<Instruction, AnyInstruction> {
+    ) -> views::MutableSequenceOf<Instruction, AnyInstruction> {
         Self::py_instructions(slf)
     }
 

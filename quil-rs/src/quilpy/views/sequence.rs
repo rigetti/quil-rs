@@ -20,79 +20,6 @@
 //! Furthermore, _fixed_ vs _live_ is only in terms of the collection's length,
 //! as it is up to the provided closure to determine what item to return for a given index.
 //!
-//! ## Runtime Borrow Checking, Frozen `PyClass`es, and Implementation Details
-//!
-//! Much of the views' efficiency comes because they do not clone the underlying collection,
-//! but instead borrow the owner object each time they need to return an item.
-//! Such a borrow will fail at runtime if the owner object is borrowed mutably elsewhere.
-//!
-//! For example, suppose we have this `PyClass`:
-//!
-//! ```rust,ignore
-//! #[pyclass]
-//! struct MyClass {
-//!    data: Vec<i32>,
-//! }
-//!
-//! #[pymethods]
-//! impl MyClass {
-//!     #[new]
-//!     fn new(data: Vec<i32>) -> Self {
-//!         Self { data }
-//!     }
-//!
-//!     #[getter]
-//!     fn data<'py>(slf: &Bound<'py, Self>, py: Python<'py>) -> iter::SequenceOf<i32> {
-//!         iter::SequenceOf::new_fixed(slf, slf.get().data.len(), |obj: &Self, index| {
-//!             Ok(*obj.data.get(index))
-//!         })
-//!     }
-//!
-//!     fn add_values(&mut self, values: Vec<i32>) {
-//!         for (x, y) in self.data.iter_mut().zip(values) {
-//!             *x += y;
-//!         }
-//!     }
-//! }
-//! ```
-//!
-//! Then the following Python code would work just fine:
-//!
-//! ```python
-//! a = MyClass(list(range(10)))
-//! b = MyClass(list(a.data))
-//! b.add_values(a.data)
-//! assert all(bd == 2 * ad for bd, ad in zip(b.data, a.data))
-//! ```
-//!
-//! But this code would fail at runtime indicating that the object is already _mutably_ borrowed:
-//!
-//! ```python
-//! a = MyClass(list(range(10)))
-//! a.add_values(a.data)
-//! ```
-//!
-//! Note that the error would indicate that the object is _mutably_ borrowed!
-//! The `a.data` descriptor _successfully_ constructs and returns the `SequenceOf` view,
-//! and then the `add_values` method _successfully_ mutably borrows `a`,
-//! but when PyO3 attempts to extract the `Vec<i32>`, it calls the iterator's `__next__` method
-//! which dispatches to the `SequenceOf`'s `getitem` closure,
-//! at which point it attempts to (immutably!) borrow `a` again, but fails.
-//!
-//! The code above could be fixed by making `MyClass` `#[pyclass(frozen)]`,
-//! but then the `add_values` method would need to take an immutable reference instead,
-//! and the `data` field would need to be wrapped in something that allows interior mutability.
-//!
-//! Alternatively, it could take a `Bound<'_, Self>` instance and manage the mutable borrow itself;
-//! as written, because the `Vec<i32>` extraction happens before PyO3 delegates to the method body,
-//! it would not attempt to borrow `a` until after the iterator has been dropped.
-//!
-//!
-//! Typically, PyO3 handles this check for us using Python's referencing counting system,
-//! but it allows us to opt-out of this runtime borrow checking using `#[pyclass(frozen)]`,
-//! in which case we cannot get a mutable reference to the data from a Python object instance.
-//! The upshot is that we can reference the data without interacting with the Python interpreter,
-//! and hence can avoid any chance of a runtime borrow check failure.
 //!
 //!
 //!
@@ -126,6 +53,8 @@ use pyo3::{
 
 #[cfg(feature = "stubs")]
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
+
+use super::borrow::BorrowMode;
 
 /// A function that returns an item at a given index.
 type GetItemFn = dyn for<'py> Fn(Python<'py>, usize) -> PyResult<Py<PyAny>> + Send + Sync;
@@ -1059,43 +988,6 @@ impl MutableSequence {
     fn clear(slf: &Bound<'_, Self>) -> PyResult<()> {
         let len = Self::base(slf).len(slf.py())?;
         Self::splice(slf, 0..len, Vec::new())
-    }
-}
-
-/// Type-trickery to allow specialization of `SequenceOf`/`IteratorOf`
-/// for frozen vs. mutable owners.
-#[doc(hidden)]
-pub(crate) trait BorrowMode {
-    /// Run `f` on a shared reference to some Python-owened data,
-    /// using runtime borrowing if needed.
-    fn with<T: PyClass<Frozen = Self> + Sync, R>(
-        py: Python<'_>,
-        obj: &Py<T>,
-        f: impl Fn(&T) -> R,
-    ) -> PyResult<R>;
-}
-
-/// When a [`PyClass`] is frozen, we can use `obj.get()`
-/// to avoid runtime borrow checking and interaction with the Python interpreter.
-impl BorrowMode for True {
-    fn with<T: PyClass<Frozen = Self> + Sync, R>(
-        _py: Python<'_>,
-        obj: &Py<T>,
-        f: impl Fn(&T) -> R,
-    ) -> PyResult<R> {
-        Ok(f(obj.get()))
-    }
-}
-
-/// When a [`PyClass`] is mutable, we must use `obj.bind(py).try_borrow()`,
-/// with the possibility of a runtime borrow error if the object is already mutably borrowed.
-impl BorrowMode for False {
-    fn with<T: PyClass<Frozen = Self>, R>(
-        py: Python<'_>,
-        obj: &Py<T>,
-        f: impl Fn(&T) -> R,
-    ) -> PyResult<R> {
-        Ok(f(&*obj.bind(py).try_borrow()?))
     }
 }
 
