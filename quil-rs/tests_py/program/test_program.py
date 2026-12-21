@@ -161,18 +161,20 @@ class TestMutableInstructions:
     def test_slices_are_read_only(self, program: Program):
         assert not isinstance(program.instructions[1:], MutableSequence)
 
-    def test_definitions_are_rejected_without_changes(self, program: Program):
+    @pytest.mark.parametrize(
+        "modify",
+        [
+            pytest.param(lambda instructions, d: instructions.append(d), id="append"),
+            pytest.param(lambda instructions, d: instructions.insert(0, d), id="insert"),
+            pytest.param(lambda instructions, d: instructions.extend([Gate("H", (), (Qubit(5),), ()), d]), id="extend"),
+            pytest.param(lambda instructions, d: instructions.__setitem__(slice(0, 2), [d]), id="set-slice"),
+            pytest.param(lambda instructions, d: instructions.__setitem__(0, d), id="set-index"),
+        ],
+    )
+    def test_definitions_are_rejected_without_changes(self, program: Program, modify):
         before = list(program.instructions)
-        declaration = Declaration("other", ScalarType.INTEGER)
-        for modify in (
-            lambda: program.instructions.append(declaration),
-            lambda: program.instructions.insert(0, declaration),
-            lambda: program.instructions.extend([self.H(5), declaration]),
-            lambda: program.instructions.__setitem__(slice(0, 2), [declaration]),
-            lambda: program.instructions.__setitem__(0, declaration),
-        ):
-            with pytest.raises(ValueError):
-                modify()
+        with pytest.raises(ValueError):
+            modify(program.instructions, Declaration("other", ScalarType.INTEGER))
         assert list(program.instructions) == before
         assert "other" not in program.memory_regions
 
@@ -303,33 +305,39 @@ def test_declarations_cannot_be_assigned(definitions: Program):
 
 
 class TestDefinitionMappingValidation:
-    def test_mismatched_names_are_rejected_without_changes(self, definitions: Program):
+    @pytest.mark.parametrize(
+        "modify",
+        [
+            pytest.param(lambda p: p.gate_definitions.__setitem__("OTHER", p.gate_definitions["FOO"]), id="gate-setitem"),
+            pytest.param(
+                lambda p: p.gate_definitions.update({"FOO": p.gate_definitions["FOO"], "OTHER": p.gate_definitions["FOO"]}),
+                id="gate-update-partly-valid",
+            ),
+            pytest.param(lambda p: p.circuits.__setitem__("OTHER", p.circuits["CIRC"]), id="circuit-setitem"),
+            pytest.param(lambda p: p.declarations.__setitem__("other", p.declarations["ro"]), id="declaration-setitem"),
+            pytest.param(lambda p: setattr(p, "gate_definitions", {"OTHER": p.gate_definitions["FOO"]}), id="gate-assign"),
+            pytest.param(lambda p: setattr(p, "circuits", {"OTHER": p.circuits["CIRC"]}), id="circuit-assign"),
+        ],
+    )
+    def test_mismatched_names_are_rejected_without_changes(self, definitions: Program, modify):
         before = definitions.copy()
-        foo = definitions.gate_definitions["FOO"]
-        circuit = definitions.circuits["CIRC"]
-        declaration = definitions.declarations["ro"]
-        for modify in (
-            lambda: definitions.gate_definitions.__setitem__("OTHER", foo),
-            lambda: definitions.gate_definitions.update({"FOO": foo, "OTHER": foo}),
-            lambda: definitions.circuits.__setitem__("OTHER", circuit),
-            lambda: definitions.declarations.__setitem__("other", declaration),
-            lambda: setattr(definitions, "gate_definitions", {"OTHER": foo}),
-            lambda: setattr(definitions, "circuits", {"OTHER": circuit}),
-        ):
-            with pytest.raises(ValueError):
-                modify()
+        with pytest.raises(ValueError):
+            modify(definitions)
         assert definitions == before
 
-    def test_invalid_types_are_rejected_without_changes(self, definitions: Program):
+    @pytest.mark.parametrize(
+        "modify",
+        [
+            pytest.param(lambda p: p.gate_definitions.__setitem__("FOO", "not a gate definition"), id="wrong-value-type"),
+            pytest.param(lambda p: p.gate_definitions.__setitem__(3, p.gate_definitions["FOO"]), id="wrong-key-type"),
+            pytest.param(lambda p: setattr(p, "waveforms", {"wf": 3}), id="assign-wrong-value-type"),
+            pytest.param(lambda p: setattr(p, "memory_regions", 3), id="assign-non-mapping"),
+        ],
+    )
+    def test_invalid_types_are_rejected_without_changes(self, definitions: Program, modify):
         before = definitions.copy()
-        for modify in (
-            lambda: definitions.gate_definitions.__setitem__("FOO", "not a gate definition"),
-            lambda: definitions.gate_definitions.__setitem__(3, definitions.gate_definitions["FOO"]),
-            lambda: setattr(definitions, "waveforms", {"wf": 3}),
-            lambda: setattr(definitions, "memory_regions", 3),
-        ):
-            with pytest.raises((TypeError, ValueError)):
-                modify()
+        with pytest.raises((TypeError, ValueError)):
+            modify(definitions)
         assert definitions == before
 
     def test_declarations_and_memory_regions_are_the_same_data(self, definitions: Program):
