@@ -890,12 +890,16 @@ impl Program {
             }).collect::<PyResult<Vec<_>>>()?;
 
         // Finish updating Qubit cache.
-        for removed in self.instructions.splice(range, items) {
-            for qubit in removed.get_qubits() {
-                self.used_qubits.remove(qubit);
-            }
+        // Other instructions may still use the removed qubits, so a removal requires a rebuild.
+        let removed_qubits = self
+            .instructions
+            .splice(range, items)
+            .any(|removed| !removed.get_qubits().is_empty());
+        if removed_qubits {
+            self.rebuild_used_qubits();
+        } else {
+            self.used_qubits.extend(new_qubits);
         }
-        self.used_qubits.extend(new_qubits);
 
         Ok(())
     }
