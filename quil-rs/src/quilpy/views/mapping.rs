@@ -47,6 +47,13 @@
 //! but it is isolated behind [`KeySource`] and [`KeyCursor`]
 //! so that a cheaper positional strategy for ordered collections can be added later.
 //!
+//! # Ordering
+//!
+//! Mappings over ordered collections (such as `IndexMap`) must preserve the order of the remaining entries
+//! when one is removed, as Python's `dict` does (use `IndexMap::shift_remove`, not `swap_remove`),
+//! even though that is `O(n)`; the order may be significant, for example when it determines
+//! the order in which definitions are written as Quil.
+//!
 //! # Mutability and Invariants
 //!
 //! The indexing/`get` methods on these classes return **a new Python object** for each value,

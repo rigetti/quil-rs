@@ -12,11 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use std::{
-    borrow::Borrow,
-    collections::{HashMap, HashSet},
-};
+use std::{borrow::Borrow, collections::HashSet};
 
+use indexmap::IndexMap;
 #[cfg(not(feature = "python"))]
 use optipy::strip_pyo3;
 #[cfg(feature = "stubs")]
@@ -25,6 +23,11 @@ use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 use crate::instruction::{FrameAttributes, FrameDefinition, FrameIdentifier, Instruction, Qubit};
 
 /// A collection of Quil frames (`DEFFRAME` instructions) with utility methods.
+///
+/// Frames are kept in the order they were first inserted, so that iterating over them
+/// (and therefore producing Quil from them) is deterministic and reflects the order in which
+/// they were defined. Inserting a frame that already exists replaces its attributes
+/// but keeps its original position.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "stubs", gen_stub_pyclass)]
 #[cfg_attr(
@@ -32,7 +35,7 @@ use crate::instruction::{FrameAttributes, FrameDefinition, FrameIdentifier, Inst
     pyo3::pyclass(module = "quil._quil.program", eq, from_py_object)
 )]
 pub struct FrameSet {
-    pub(crate) frames: HashMap<FrameIdentifier, FrameAttributes>,
+    pub(crate) frames: IndexMap<FrameIdentifier, FrameAttributes>,
 }
 
 impl FrameSet {
@@ -121,8 +124,12 @@ impl FrameSet {
         new_frameset
     }
 
-    /// Iterate through the contained frames.
-    pub fn iter(&self) -> std::collections::hash_map::Iter<'_, FrameIdentifier, FrameAttributes> {
+    // TODO(migration-guide): This used to return `std::collections::hash_map::Iter<'_, FrameIdentifier, FrameAttributes>`
+    // but now returns `impl Iterator<Item = (&FrameIdentifier, &FrameAttributes)>`;
+    // the frames are now stored in an `IndexMap` so that iteration order is deterministic,
+    // and we don't want to expose the underlying type of the map in the public API.
+    /// Iterate through the contained frames, in the order they were first inserted.
+    pub fn iter(&self) -> impl Iterator<Item = (&FrameIdentifier, &FrameAttributes)> {
         self.frames.iter()
     }
 
@@ -181,6 +188,32 @@ impl FrameSet {
                 })
             })
             .collect()
+    }
+}
+
+impl FromIterator<(FrameIdentifier, FrameAttributes)> for FrameSet {
+    fn from_iter<I: IntoIterator<Item = (FrameIdentifier, FrameAttributes)>>(iter: I) -> Self {
+        Self {
+            frames: iter.into_iter().collect(),
+        }
+    }
+}
+
+impl IntoIterator for FrameSet {
+    type Item = (FrameIdentifier, FrameAttributes);
+    type IntoIter = indexmap::map::IntoIter<FrameIdentifier, FrameAttributes>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.frames.into_iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a FrameSet {
+    type Item = (&'a FrameIdentifier, &'a FrameAttributes);
+    type IntoIter = indexmap::map::Iter<'a, FrameIdentifier, FrameAttributes>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.frames.iter()
     }
 }
 
@@ -250,5 +283,84 @@ pub struct MatchedFrames<'a> {
 impl MatchedFrames<'_> {
     pub fn new() -> Self {
         Self::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use indexmap::IndexSet;
+    use proptest::prelude::*;
+
+    use crate::instruction::{AttributeValue, Qubit};
+
+    /// A small pool of names and qubits, so that generated entries often collide.
+    fn arb_frame_identifier() -> impl Strategy<Value = FrameIdentifier> {
+        ("[a-c]", proptest::collection::vec(0u64..3, 0..3)).prop_map(|(name, qubits)| {
+            FrameIdentifier {
+                name,
+                qubits: qubits.into_iter().map(Qubit::Fixed).collect(),
+            }
+        })
+    }
+
+    fn arb_frame_attributes() -> impl Strategy<Value = FrameAttributes> {
+        proptest::collection::vec(("[a-c]", "[a-z]{0,3}"), 0..3).prop_map(|attributes| {
+            attributes
+                .into_iter()
+                .map(|(name, value)| (name, AttributeValue::String(value)))
+                .collect()
+        })
+    }
+
+    proptest! {
+        #[test]
+        fn iteration_follows_first_insertion_order(
+            entries in proptest::collection::vec((arb_frame_identifier(), arb_frame_attributes()), 0..16)
+        ) {
+            let expected: IndexSet<FrameIdentifier> =
+                entries.iter().map(|(identifier, _)| identifier.clone()).collect();
+
+            let frames: FrameSet = entries.into_iter().collect();
+
+            prop_assert_eq!(frames.iter().map(|(identifier, _)| identifier).collect::<Vec<_>>(),
+                expected.iter().collect::<Vec<_>>());
+        }
+
+        /// Separately-built sets must agree, which a `HashMap`'s per-instance random state would not.
+        #[test]
+        fn independently_built_sets_iterate_identically(
+            entries in proptest::collection::vec((arb_frame_identifier(), arb_frame_attributes()), 0..16)
+        ) {
+            let first: FrameSet = entries.iter().cloned().collect();
+            let second: FrameSet = entries.into_iter().collect();
+
+            prop_assert_eq!(first.to_instructions(), second.to_instructions());
+        }
+    }
+
+    #[test]
+    fn reinserting_a_frame_keeps_its_position() {
+        let identifier = |name: &str| FrameIdentifier {
+            name: name.to_string(),
+            qubits: vec![],
+        };
+        let attributes = |value: &str| {
+            FrameAttributes::from([("K".to_string(), AttributeValue::String(value.to_string()))])
+        };
+
+        let mut frames = FrameSet::new();
+        frames.insert(identifier("a"), attributes("1"));
+        frames.insert(identifier("b"), attributes("2"));
+        frames.insert(identifier("a"), attributes("3"));
+
+        assert_eq!(
+            frames.iter().collect::<Vec<_>>(),
+            vec![
+                (&identifier("a"), &attributes("3")),
+                (&identifier("b"), &attributes("2")),
+            ]
+        );
     }
 }

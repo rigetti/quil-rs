@@ -121,6 +121,11 @@ type Result<T> = std::result::Result<T, ProgramError>;
 /// raises a `ValueError` unless `definition.name == "FOO"`.
 /// If you modify a mapping while iterating over it, which entries are visited is unspecified.
 ///
+/// Like `dict`, these mappings remember the order in which keys were first added,
+/// and that is the order in which they appear in the program's Quil output.
+/// Deleting a key preserves the order of the remaining keys,
+/// which can cost time proportional to the number of entries in the mapping.
+///
 /// ### Read-Only Views, Copies, and Mutability
 ///
 /// Many of these views are read-only, and you cannot modify the underlying `Program` via them.
@@ -417,6 +422,9 @@ impl Program {
     }
 
     /// Return a copy of all of the instructions which constitute this [`Program`].
+    ///
+    /// The instructions are in the canonical order described by [`Program::into_instructions`],
+    /// which is also the order in which [`Quil::to_quil`] writes them.
     #[gen_stub(override_return_type(
         type_repr = "builtins.list[_quil.instructions.Instruction]",
         imports = ("quil._quil", "builtins")
@@ -424,37 +432,79 @@ impl Program {
     pub fn to_instructions(&self) -> Vec<Instruction> {
         let mut instructions: Vec<Instruction> = Vec::with_capacity(self.len());
 
-        instructions.extend(self.extern_pragma_map.to_instructions());
-        instructions.extend(self.memory_regions.iter().map(|(name, descriptor)| {
-            Instruction::Declaration(Declaration {
-                name: name.clone(),
-                size: descriptor.size.clone(),
-                sharing: descriptor.sharing.clone(),
-            })
-        }));
-        instructions.extend(self.frames.to_instructions());
-        instructions.extend(self.waveforms.iter().map(|(name, definition)| {
-            Instruction::WaveformDefinition(WaveformDefinition {
-                name: name.clone(),
-                definition: definition.clone(),
-            })
-        }));
-        instructions.extend(self.calibrations.to_instructions());
-        instructions.extend(
-            self.gate_definitions
-                .values()
-                .cloned()
-                .map(Instruction::GateDefinition),
-        );
-        instructions.extend(
-            self.circuits
-                .values()
-                .cloned()
-                .map(Instruction::CircuitDefinition),
-        );
-        instructions.extend(self.instructions.clone());
+        for section in Section::CANONICAL_ORDER {
+            match section {
+                Section::ExternPragmas => {
+                    instructions.extend(self.extern_pragma_map.to_instructions())
+                }
+                Section::Declarations => {
+                    instructions.extend(self.memory_regions.iter().map(|(name, descriptor)| {
+                        Instruction::Declaration(Declaration {
+                            name: name.clone(),
+                            size: descriptor.size.clone(),
+                            sharing: descriptor.sharing.clone(),
+                        })
+                    }))
+                }
+                Section::Frames => instructions.extend(self.frames.to_instructions()),
+                Section::Waveforms => {
+                    instructions.extend(self.waveforms.iter().map(|(name, definition)| {
+                        Instruction::WaveformDefinition(WaveformDefinition {
+                            name: name.clone(),
+                            definition: definition.clone(),
+                        })
+                    }))
+                }
+                Section::Calibrations => instructions.extend(self.calibrations.to_instructions()),
+                Section::GateDefinitions => instructions.extend(
+                    self.gate_definitions
+                        .values()
+                        .cloned()
+                        .map(Instruction::GateDefinition),
+                ),
+                Section::Circuits => instructions.extend(
+                    self.circuits
+                        .values()
+                        .cloned()
+                        .map(Instruction::CircuitDefinition),
+                ),
+                Section::Body => instructions.extend(self.instructions.iter().cloned()),
+            }
+        }
+
         instructions
     }
+}
+
+/// The parts of a [`Program`] that make up its instructions.
+///
+/// [`Section::CANONICAL_ORDER`] is the one place that defines the order in which they appear
+/// in [`Program::to_instructions`], [`Program::into_instructions`], and the Quil output.
+/// Both of those functions `match` on each section exhaustively,
+/// so adding a section here requires handling it in both.
+#[derive(Clone, Copy, Debug)]
+enum Section {
+    ExternPragmas,
+    Declarations,
+    Frames,
+    Waveforms,
+    Calibrations,
+    GateDefinitions,
+    Circuits,
+    Body,
+}
+
+impl Section {
+    const CANONICAL_ORDER: [Section; 8] = [
+        Section::ExternPragmas,
+        Section::Declarations,
+        Section::Frames,
+        Section::Waveforms,
+        Section::Calibrations,
+        Section::GateDefinitions,
+        Section::Circuits,
+        Section::Body,
+    ];
 }
 
 impl Program {
@@ -879,33 +929,66 @@ impl Program {
     }
 
     /// Consume the [`Program`] to return all of the instructions which constitute it.
-    pub fn into_instructions(self) -> Vec<Instruction> {
+    ///
+    /// This is the same as [`Program::to_instructions`], but avoids cloning.
+    /// Both return the instructions in this canonical order:
+    ///
+    /// 1. `PRAGMA EXTERN` instructions
+    /// 2. `DECLARE`
+    /// 3. `DEFFRAME`
+    /// 4. `DEFWAVEFORM`
+    /// 5. `DEFCAL` (including `DEFCAL MEASURE`)
+    /// 6. `DEFGATE`
+    /// 7. `DEFCIRCUIT`
+    /// 8. the body of the program
+    ///
+    /// Within each group, instructions are in the order in which they were added to the program.
+    /// Because this is also the order used by [`Quil::to_quil`], the Quil output is deterministic.
+    pub fn into_instructions(mut self) -> Vec<Instruction> {
         let mut instructions: Vec<Instruction> = Vec::with_capacity(self.len());
 
-        instructions.extend(self.memory_regions.into_iter().map(|(name, descriptor)| {
-            Instruction::Declaration(Declaration {
-                name,
-                size: descriptor.size,
-                sharing: descriptor.sharing,
-            })
-        }));
-        instructions.extend(self.frames.into_instructions());
-        instructions.extend(self.waveforms.into_iter().map(|(name, definition)| {
-            Instruction::WaveformDefinition(WaveformDefinition { name, definition })
-        }));
-        instructions.extend(self.calibrations.to_instructions());
-        instructions.extend(
-            self.gate_definitions
-                .into_values()
-                .map(Instruction::GateDefinition),
-        );
-        instructions.extend(
-            self.circuits
-                .into_values()
-                .map(Instruction::CircuitDefinition),
-        );
-        instructions.extend(self.extern_pragma_map.into_instructions());
-        instructions.extend(self.instructions);
+        for section in Section::CANONICAL_ORDER {
+            match section {
+                Section::ExternPragmas => instructions
+                    .extend(std::mem::take(&mut self.extern_pragma_map).into_instructions()),
+                Section::Declarations => {
+                    instructions.extend(std::mem::take(&mut self.memory_regions).into_iter().map(
+                        |(name, descriptor)| {
+                            Instruction::Declaration(Declaration {
+                                name,
+                                size: descriptor.size,
+                                sharing: descriptor.sharing,
+                            })
+                        },
+                    ))
+                }
+                Section::Frames => {
+                    instructions.extend(std::mem::take(&mut self.frames).into_instructions())
+                }
+                Section::Waveforms => {
+                    instructions.extend(std::mem::take(&mut self.waveforms).into_iter().map(
+                        |(name, definition)| {
+                            Instruction::WaveformDefinition(WaveformDefinition { name, definition })
+                        },
+                    ))
+                }
+                Section::Calibrations => {
+                    instructions.extend(std::mem::take(&mut self.calibrations).into_instructions())
+                }
+                Section::GateDefinitions => instructions.extend(
+                    std::mem::take(&mut self.gate_definitions)
+                        .into_values()
+                        .map(Instruction::GateDefinition),
+                ),
+                Section::Circuits => instructions.extend(
+                    std::mem::take(&mut self.circuits)
+                        .into_values()
+                        .map(Instruction::CircuitDefinition),
+                ),
+                Section::Body => instructions.append(&mut self.instructions),
+            }
+        }
+
         instructions
     }
 
@@ -1049,13 +1132,20 @@ impl Program {
         Box::new(move |key| qubit_resolutions.get(key).copied())
     }
 
+    /// Whether the program has no instructions of any kind; see [`Program::len`].
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
+    /// The total number of instructions in the program, of every kind:
+    /// declarations, frame, waveform, calibration, gate, and circuit definitions,
+    /// `PRAGMA EXTERN` instructions, and the body.
+    ///
+    /// This is always the length of [`Program::to_instructions`].
     pub fn len(&self) -> usize {
         self.memory_regions.len()
             + self.frames.len()
+            + self.calibrations.len()
             + self.waveforms.len()
             + self.gate_definitions.len()
             + self.circuits.len()
@@ -1966,6 +2056,90 @@ CNOT 2 3
         assert_eq!(program.to_instructions(), program.into_instructions());
     }
 
+    /// Every kind of definition is present, written deliberately out of canonical order,
+    /// so that the canonical order (and `len`) must come from the [`Program`], not the input.
+    const EVERY_SECTION: &str = r#"H 0
+DEFCIRCUIT BELL q0 q1:
+    H q1
+    CNOT q1 q0
+DEFGATE BAR AS MATRIX:
+    0, 1
+    1, 0
+DEFCAL MEASURE 0 addr:
+    CAPTURE 0 "ro_rx" custom addr
+DEFCAL I 1:
+    DELAY 1 1
+DEFWAVEFORM custom:
+    1, 2
+DEFFRAME 1 "xy":
+    SAMPLE-RATE: 3000
+DECLARE ro BIT[1]
+PRAGMA EXTERN foo "OCTET (params : mut REAL[3])"
+"#;
+
+    #[test]
+    fn instructions_are_in_canonical_order() {
+        let program = Program::from_str(EVERY_SECTION).unwrap();
+        let instructions = program.to_instructions();
+
+        let kinds: Vec<&str> = instructions
+            .iter()
+            .map(|instruction| match instruction {
+                Instruction::Pragma(_) => "pragma",
+                Instruction::Declaration(_) => "declaration",
+                Instruction::FrameDefinition(_) => "frame",
+                Instruction::WaveformDefinition(_) => "waveform",
+                Instruction::CalibrationDefinition(_) => "calibration",
+                Instruction::MeasureCalibrationDefinition(_) => "measure calibration",
+                Instruction::GateDefinition(_) => "gate",
+                Instruction::CircuitDefinition(_) => "circuit",
+                Instruction::Gate(_) => "body",
+                other => panic!("unexpected instruction: {other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                "pragma",
+                "declaration",
+                "frame",
+                "waveform",
+                "calibration",
+                "measure calibration",
+                "gate",
+                "circuit",
+                "body",
+            ]
+        );
+
+        assert_eq!(program.len(), instructions.len());
+        assert_eq!(program.clone().into_instructions(), instructions);
+    }
+
+    #[test]
+    fn len_counts_every_kind_of_instruction() {
+        for instruction in Program::from_str(EVERY_SECTION).unwrap().to_instructions() {
+            let program = Program::from_instructions(vec![instruction.clone()]);
+            assert_eq!(program.len(), 1, "{instruction:?}");
+            assert!(!program.is_empty(), "{instruction:?}");
+        }
+        assert!(Program::new().is_empty());
+    }
+
+    #[test]
+    fn frame_definitions_keep_their_definition_order() {
+        let input = "DEFFRAME 2 \"b\":
+    SAMPLE-RATE: 1
+DEFFRAME 0 \"c\":
+    SAMPLE-RATE: 2
+DEFFRAME 1 \"a\":
+    SAMPLE-RATE: 3
+    INITIAL-FREQUENCY: 4
+";
+        let program = Program::from_str(input).unwrap();
+        assert_eq!(program.to_quil().unwrap(), input);
+    }
+
     #[test]
     fn placeholder_replacement() {
         let placeholder_1 = QubitPlaceholder::default();
@@ -2281,7 +2455,7 @@ DEFCIRCUIT CIRCFOO:
 \tJUMP @FOO_A
 DEFFRAME 0 \"xy\":
 \tSAMPLE-RATE: 3000
-DEFFRAME 0 \"xy\":
+DEFFRAME 0 \"yx\":
 \tDIRECTION: \"rx\"
 \tCENTER-FREQUENCY: 1000
 \tHARDWARE-OBJECT: \"some object\"

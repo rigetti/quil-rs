@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::ops::Range;
 use std::str::FromStr;
 
@@ -1248,7 +1248,8 @@ impl FrameSet {
         self.get_keys().into_iter().cloned().collect()
     }
 
-    fn get_all_frames(&self) -> HashMap<FrameIdentifier, FrameAttributes> {
+    /// Return all frames and their attributes, in the order they were defined.
+    fn get_all_frames(&self) -> IndexMap<FrameIdentifier, FrameAttributes> {
         self.frames.clone()
     }
 

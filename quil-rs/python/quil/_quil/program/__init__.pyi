@@ -123,7 +123,7 @@ class CalibrationSet:
     def __eq__(self, other: builtins.object, /) -> builtins.bool: ...
     def __len__(self) -> builtins.int:
         r"""
-        Return the count of contained calibrations.
+        Return the count of contained calibrations, including measurement calibrations.
         """
     def __new__(cls, calibrations: typing.Sequence[instructions.CalibrationDefinition], measure_calibrations: typing.Sequence[instructions.MeasureCalibrationDefinition]) -> CalibrationSet: ...
     def __repr__(self) -> builtins.str:
@@ -188,7 +188,7 @@ class CalibrationSet:
         """
     def is_empty(self) -> builtins.bool:
         r"""
-        Return true if this contains no data.
+        Return true if this contains no calibrations of any kind.
         """
     def to_instructions(self) -> builtins.list[instructions.Instruction]:
         r"""
@@ -262,6 +262,11 @@ class ControlFlowGraph:
 class FrameSet:
     r"""
     A collection of Quil frames (`DEFFRAME` instructions) with utility methods.
+    
+    Frames are kept in the order they were first inserted, so that iterating over them
+    (and therefore producing Quil from them) is deterministic and reflects the order in which
+    they were defined. Inserting a frame that already exists replaces its attributes
+    but keeps its original position.
     """
     def __eq__(self, other: builtins.object, /) -> builtins.bool: ...
     def __len__(self) -> builtins.int:
@@ -278,7 +283,10 @@ class FrameSet:
         r"""
         Retrieve the `FrameAttributes` of a `Frame` by its `FrameIdentifier`.
         """
-    def get_all_frames(self) -> builtins.dict[instructions.FrameIdentifier, builtins.dict[builtins.str, instructions.AttributeValue]]: ...
+    def get_all_frames(self) -> builtins.dict[instructions.FrameIdentifier, builtins.dict[builtins.str, instructions.AttributeValue]]:
+        r"""
+        Return all frames and their attributes, in the order they were defined.
+        """
     def get_keys(self) -> builtins.list[instructions.FrameIdentifier]:
         r"""
         Return a list of all `FrameIdentifier`s described by this `FrameSet`.
@@ -477,6 +485,11 @@ class Program:
     for instance, `program.gate_definitions["FOO"] = definition`
     raises a `ValueError` unless `definition.name == "FOO"`.
     If you modify a mapping while iterating over it, which entries are visited is unspecified.
+    
+    Like `dict`, these mappings remember the order in which keys were first added,
+    and that is the order in which they appear in the program's Quil output.
+    Deleting a key preserves the order of the remaining keys,
+    which can cost time proportional to the number of entries in the mapping.
     
     ### Read-Only Views, Copies, and Mutability
     
@@ -951,6 +964,9 @@ class Program:
     def to_instructions(self) -> builtins.list[_quil.instructions.Instruction]:
         r"""
         Return a copy of all of the instructions which constitute this [`Program`].
+        
+        The instructions are in the canonical order described by [`Program::into_instructions`],
+        which is also the order in which [`Quil::to_quil`] writes them.
         """
     def to_quil(self) -> builtins.str: ...
     def to_quil_or_debug(self) -> builtins.str: ...
