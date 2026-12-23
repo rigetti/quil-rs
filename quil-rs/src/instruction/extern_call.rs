@@ -316,6 +316,10 @@ impl ExternPragmaMap {
         self.0.len()
     }
 
+    pub(crate) fn iter_pragmas(&self) -> impl Iterator<Item = &Pragma> {
+        self.0.values()
+    }
+
     pub(crate) fn into_instructions(self) -> Vec<Instruction> {
         self.0.into_values().map(Instruction::Pragma).collect()
     }

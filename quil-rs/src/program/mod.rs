@@ -52,6 +52,7 @@ pub use self::error::{
 };
 pub use self::frame::FrameSet;
 pub use self::frame::MatchedFrames;
+pub use self::instruction_ref::InstructionRef;
 pub use self::memory::{MemoryAccesses, MemoryAccessesError, MemoryRegion};
 pub use self::source_map::{ExpansionResult, SourceMap, SourceMapEntry, SourceMapIndexable};
 
@@ -61,6 +62,7 @@ mod calibration_set;
 mod defgate_sequence_expansion;
 mod error;
 pub(crate) mod frame;
+mod instruction_ref;
 mod memory;
 pub mod scheduling;
 mod source_map;
@@ -263,7 +265,8 @@ pub struct Program {
     pub gate_definitions: IndexMap<String, GateDefinition>,
     pub circuits: IndexMap<String, CircuitDefinition>,
     pub(crate) instructions: Vec<Instruction>,
-    // private field used for caching operations
+    // Cache of the qubits used by the body instructions (and only those);
+    // see `Program::get_used_qubits`.
     #[pyo3(get)]
     pub(crate) used_qubits: HashSet<Qubit>,
 }
@@ -300,16 +303,21 @@ impl Program {
     ///
     /// Errors if any of the instructions in the program are not [`Instruction::Gate`]
     pub fn dagger(&self) -> Result<Self> {
-        self.to_instructions().into_iter().try_rfold(
-            Program::new(),
-            |mut new_program, instruction| match instruction {
-                Instruction::Gate(gate) => {
-                    new_program.add_instruction(Instruction::Gate(gate.dagger()));
-                    Ok(new_program)
-                }
-                _ => Err(ProgramError::UnsupportedOperation(instruction)),
-            },
-        )
+        let instructions: Vec<_> = self.iter_instructions().collect();
+        instructions
+            .into_iter()
+            .try_rfold(
+                Program::new(),
+                |mut new_program, instruction| match instruction {
+                    InstructionRef::Body(Instruction::Gate(gate)) => {
+                        new_program.add_instruction(Instruction::Gate(gate.clone().dagger()));
+                        Ok(new_program)
+                    }
+                    _ => Err(ProgramError::UnsupportedOperation(
+                        instruction.to_instruction(),
+                    )),
+                },
+            )
     }
 
     /// Expand any instructions in the program which have a matching calibration,
@@ -430,48 +438,8 @@ impl Program {
         imports = ("quil._quil", "builtins")
     ))]
     pub fn to_instructions(&self) -> Vec<Instruction> {
-        let mut instructions: Vec<Instruction> = Vec::with_capacity(self.len());
-
-        for section in Section::CANONICAL_ORDER {
-            match section {
-                Section::ExternPragmas => {
-                    instructions.extend(self.extern_pragma_map.to_instructions())
-                }
-                Section::Declarations => {
-                    instructions.extend(self.memory_regions.iter().map(|(name, descriptor)| {
-                        Instruction::Declaration(Declaration {
-                            name: name.clone(),
-                            size: descriptor.size.clone(),
-                            sharing: descriptor.sharing.clone(),
-                        })
-                    }))
-                }
-                Section::Frames => instructions.extend(self.frames.to_instructions()),
-                Section::Waveforms => {
-                    instructions.extend(self.waveforms.iter().map(|(name, definition)| {
-                        Instruction::WaveformDefinition(WaveformDefinition {
-                            name: name.clone(),
-                            definition: definition.clone(),
-                        })
-                    }))
-                }
-                Section::Calibrations => instructions.extend(self.calibrations.to_instructions()),
-                Section::GateDefinitions => instructions.extend(
-                    self.gate_definitions
-                        .values()
-                        .cloned()
-                        .map(Instruction::GateDefinition),
-                ),
-                Section::Circuits => instructions.extend(
-                    self.circuits
-                        .values()
-                        .cloned()
-                        .map(Instruction::CircuitDefinition),
-                ),
-                Section::Body => instructions.extend(self.instructions.iter().cloned()),
-            }
-        }
-
+        let mut instructions = Vec::with_capacity(self.len());
+        instructions.extend(self.iter_instructions().map(|i| i.to_instruction()));
         instructions
     }
 }
@@ -482,7 +450,7 @@ impl Program {
 /// in [`Program::to_instructions`], [`Program::into_instructions`], and the Quil output.
 /// Both of those functions `match` on each section exhaustively,
 /// so adding a section here requires handling it in both.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Section {
     ExternPragmas,
     Declarations,
@@ -505,6 +473,84 @@ impl Section {
         Section::Circuits,
         Section::Body,
     ];
+
+    /// The section of a [`Program`] in which [`Program::add_instruction`] stores `instruction`.
+    pub(crate) fn of(instruction: &Instruction) -> Self {
+        // This must be kept consistent with the routing in [`Program::add_instruction`].
+        // There's a unit test to confirm as much, but take care if you edit either of these.
+        match instruction {
+            Instruction::Pragma(pragma) if pragma.name == RESERVED_PRAGMA_EXTERN => {
+                Section::ExternPragmas
+            }
+            Instruction::Declaration(_) => Section::Declarations,
+            Instruction::FrameDefinition(_) => Section::Frames,
+            Instruction::WaveformDefinition(_) => Section::Waveforms,
+            Instruction::CalibrationDefinition(_)
+            | Instruction::MeasureCalibrationDefinition(_) => Section::Calibrations,
+            Instruction::GateDefinition(_) => Section::GateDefinitions,
+            Instruction::CircuitDefinition(_) => Section::Circuits,
+            _ => Section::Body,
+        }
+    }
+}
+
+impl Program {
+    /// Iterate over every instruction that constitutes this [`Program`] without cloning them.
+    ///
+    /// The order is the same as [`Program::to_instructions`], and [`Program::len`] is the exact
+    /// number of items. Use [`InstructionRef::to_instruction`] to get an owned [`Instruction`].
+    pub fn iter_instructions(&self) -> impl Iterator<Item = InstructionRef<'_>> {
+        Section::CANONICAL_ORDER
+            .into_iter()
+            .flat_map(|section| self.iter_section(section))
+    }
+
+    fn iter_section(&self, section: Section) -> Box<dyn Iterator<Item = InstructionRef<'_>> + '_> {
+        match section {
+            Section::ExternPragmas => Box::new(
+                self.extern_pragma_map
+                    .iter_pragmas()
+                    .map(InstructionRef::ExternPragma),
+            ),
+            Section::Declarations => Box::new(
+                self.memory_regions
+                    .iter()
+                    .map(|(name, region)| InstructionRef::Declaration { name, region }),
+            ),
+            Section::Frames => Box::new(self.frames.iter().map(|(identifier, attributes)| {
+                InstructionRef::FrameDefinition {
+                    identifier,
+                    attributes,
+                }
+            })),
+            Section::Waveforms => {
+                Box::new(self.waveforms.iter().map(|(name, definition)| {
+                    InstructionRef::WaveformDefinition { name, definition }
+                }))
+            }
+            Section::Calibrations => Box::new(
+                self.calibrations
+                    .iter_calibrations()
+                    .map(InstructionRef::CalibrationDefinition)
+                    .chain(
+                        self.calibrations
+                            .iter_measure_calibrations()
+                            .map(InstructionRef::MeasureCalibrationDefinition),
+                    ),
+            ),
+            Section::GateDefinitions => Box::new(
+                self.gate_definitions
+                    .values()
+                    .map(InstructionRef::GateDefinition),
+            ),
+            Section::Circuits => Box::new(
+                self.circuits
+                    .values()
+                    .map(InstructionRef::CircuitDefinition),
+            ),
+            Section::Body => Box::new(self.instructions.iter().map(InstructionRef::Body)),
+        }
+    }
 }
 
 impl Program {
@@ -538,10 +584,7 @@ impl Program {
     /// instructions are still added to the [`Program::extern_pragma_map`];
     /// duplicate `PRAGMA EXTERN` names are overwritten.
     pub fn add_instruction(&mut self, instruction: Instruction) {
-        self.used_qubits
-            .extend(instruction.get_qubits().into_iter().cloned());
-
-        // This match must be consistent with `Program::is_body_instruction`;
+        // This match must be consistent with `Section::of`;
         // there's a basic unit test to catch changes that violate this,
         // but care should be taken if this is modified.
         match instruction {
@@ -579,28 +622,12 @@ impl Program {
             Instruction::Pragma(pragma) if pragma.name == RESERVED_PRAGMA_EXTERN => {
                 self.extern_pragma_map.insert(pragma);
             }
-            other => self.instructions.push(other),
+            other => {
+                self.used_qubits
+                    .extend(other.get_qubits().into_iter().cloned());
+                self.instructions.push(other)
+            }
         }
-    }
-
-    /// Whether [`Program::add_instruction`] stores `instruction` in [`Program::instructions`]
-    /// (as opposed to a definition or `PRAGMA EXTERN`, which are stored in separate collections).
-    pub(crate) fn is_body_instruction(instruction: &Instruction) -> bool {
-        // This must be kept consistent with the routing in [`Program::add_instruction`].
-        // There's a unit test to confirm as much, but take care if you edit either of these.
-        !(matches!(
-            instruction,
-            Instruction::CalibrationDefinition(_)
-                | Instruction::CircuitDefinition(_)
-                | Instruction::FrameDefinition(_)
-                | Instruction::Declaration(_)
-                | Instruction::GateDefinition(_)
-                | Instruction::MeasureCalibrationDefinition(_)
-                | Instruction::WaveformDefinition(_)
-        ) || matches!(
-            instruction,
-            Instruction::Pragma(pragma) if pragma.name == RESERVED_PRAGMA_EXTERN
-        ))
     }
 
     pub fn add_instructions<I>(&mut self, instructions: I)
@@ -914,15 +941,25 @@ impl Program {
             .collect()
     }
 
-    /// Returns a HashSet consisting of every Qubit that is used in the program.
+    /// Returns a HashSet consisting of every Qubit that is used by the body instructions of the program.
+    ///
+    /// Qubits that only appear in definitions (such as `DEFCAL`, `DEFFRAME`, or `DEFCIRCUIT`)
+    /// or `PRAGMA EXTERN` are not included.
+    // TODO(migration-guide): This used to include qubits from calibration definitions
+    // and omitted qubits used only by frame instructions (e.g. `SET-PHASE`, `SWAP-PHASES`);
+    // now it contains exactly the qubits of body instructions, because those are the qubits that
+    // placeholder resolution and the program's execution actually care about.
+    // This is technically a breaking change, but is a bug fix.
     pub fn get_used_qubits(&self) -> &HashSet<Qubit> {
         &self.used_qubits
     }
 
-    /// Rebuilds the used_qubits cache from scratch
+    /// Rebuilds the used_qubits cache from scratch.
+    ///
+    /// Like [`Program::add_instruction`], this only considers body instructions.
     fn rebuild_used_qubits(&mut self) {
         self.used_qubits = self
-            .to_instructions()
+            .instructions
             .iter()
             .flat_map(|instruction| instruction.get_qubits().into_iter().cloned())
             .collect()
@@ -1263,7 +1300,7 @@ impl Quil for Program {
         writer: &mut impl std::fmt::Write,
         fall_back_to_debug: bool,
     ) -> std::result::Result<(), crate::quil::ToQuilError> {
-        for instruction in self.to_instructions() {
+        for instruction in self.iter_instructions() {
             instruction.write(writer, fall_back_to_debug)?;
             writeln!(writer)?;
         }
@@ -1347,15 +1384,15 @@ mod tests {
         imag,
         instruction::{
             CalibrationIdentifier, Call, Declaration, DefGateSequence, DefaultHandler,
-            ExternSignatureMap, Gate, GateDefinition, GateSpecification, Instruction,
-            InstructionHandler, Jump, JumpUnless, JumpWhen, Label, Matrix, MemoryReference, Qubit,
-            QubitPlaceholder, ScalarType, Target, TargetPlaceholder, UnresolvedCallArgument,
-            Vector, RESERVED_PRAGMA_EXTERN,
+            ExternSignatureMap, FrameIdentifier, Gate, GateDefinition, GateSpecification,
+            Instruction, InstructionHandler, Jump, JumpUnless, JumpWhen, Label, Matrix,
+            MemoryReference, Qubit, QubitPlaceholder, ScalarType, SetPhase, Target,
+            TargetPlaceholder, UnresolvedCallArgument, Vector, RESERVED_PRAGMA_EXTERN,
         },
         program::{
             calibration::{CalibrationExpansion, CalibrationSource},
             source_map::{ExpansionResult, SourceMap, SourceMapEntry},
-            InstructionIndex, MemoryAccesses,
+            InstructionIndex, MemoryAccesses, Section,
         },
         quil::{Quil, INDENT},
         real,
@@ -2114,6 +2151,81 @@ PRAGMA EXTERN foo "OCTET (params : mut REAL[3])"
 
         assert_eq!(program.len(), instructions.len());
         assert_eq!(program.clone().into_instructions(), instructions);
+
+        let refs: Vec<_> = program.iter_instructions().collect();
+        assert_eq!(refs.len(), program.len());
+        assert_eq!(
+            refs.iter().map(|r| r.to_instruction()).collect::<Vec<_>>(),
+            instructions
+        );
+        for (reference, instruction) in refs.iter().zip(&instructions) {
+            assert_eq!(reference.to_quil().unwrap(), instruction.to_quil().unwrap());
+        }
+    }
+
+    /// `used_qubits` only tracks body instructions, whichever way it was built.
+    #[test]
+    fn used_qubits_only_come_from_body_instructions() {
+        let program = Program::from_str(EVERY_SECTION).unwrap();
+        let expected: HashSet<Qubit> = program
+            .instructions
+            .iter()
+            .flat_map(|i| i.get_qubits().into_iter().cloned())
+            .collect();
+        assert!(!expected.is_empty());
+        assert_eq!(program.used_qubits, expected);
+
+        let mut rebuilt = program.clone();
+        rebuilt.used_qubits.clear();
+        rebuilt.rebuild_used_qubits();
+        assert_eq!(rebuilt.used_qubits, expected);
+
+        let definitions_only =
+            Program::from_str("DEFCAL X 7:\n    X 8\nDEFFRAME 9 \"rf\":\n    SAMPLE-RATE: 1.0\n")
+                .unwrap();
+        assert!(definitions_only.used_qubits.is_empty());
+    }
+
+    #[rstest]
+    #[case::set_frequency("SET-FREQUENCY 3 \"rf\" 1.0")]
+    #[case::set_phase("SET-PHASE 3 \"rf\" 1.0")]
+    #[case::set_scale("SET-SCALE 3 \"rf\" 1.0")]
+    #[case::shift_frequency("SHIFT-FREQUENCY 3 \"rf\" 1.0")]
+    #[case::shift_phase("SHIFT-PHASE 3 \"rf\" 1.0")]
+    #[case::swap_phases("SWAP-PHASES 3 \"rf\" 3 \"xy\"")]
+    fn frame_instructions_contribute_used_qubits(#[case] quil: &str) {
+        let program = Program::from_str(quil).unwrap();
+        assert_eq!(program.used_qubits, HashSet::from([Qubit::Fixed(3)]));
+
+        let mut program = program;
+        program.used_qubits.clear();
+        program.rebuild_used_qubits();
+        assert_eq!(program.used_qubits, HashSet::from([Qubit::Fixed(3)]));
+    }
+
+    #[test]
+    fn frame_instruction_placeholders_are_resolved() {
+        let placeholder = QubitPlaceholder::default();
+        let mut program = Program::new();
+        program.add_instruction(Instruction::SetPhase(SetPhase {
+            frame: FrameIdentifier {
+                name: "rf".to_string(),
+                qubits: vec![Qubit::Placeholder(placeholder)],
+            },
+            phase: Expression::Number(crate::imag!(0.0)),
+        }));
+        program.resolve_placeholders();
+        assert_eq!(program.used_qubits, HashSet::from([Qubit::Fixed(0)]));
+    }
+
+    #[test]
+    fn dagger_reports_last_non_gate_instruction() {
+        let program = Program::from_str("DECLARE ro BIT\nX 0\nMEASURE 0 ro\nH 1\n").unwrap();
+        let Err(crate::program::ProgramError::UnsupportedOperation(instruction)) = program.dagger()
+        else {
+            panic!("expected an unsupported operation");
+        };
+        assert!(matches!(instruction, Instruction::Measurement(_)));
     }
 
     #[test]
@@ -2779,10 +2891,10 @@ MEASURE 1 ro[1]
         pretty_assertions::assert_eq!(expanded_program, expected_program);
     }
 
-    /// `is_body_instruction` must agree with where `add_instruction` stores each instruction.
+    /// `Section::of` must agree with where `add_instruction` stores each instruction.
     ///
     /// This is a pretty basic test that could be made to pass spuriously,
-    /// so take care if there are changes to `add_instruction` or `is_body_instruction`.
+    /// so take care if there are changes to `add_instruction` or `Section::of`.
     #[rstest]
     #[case::declaration("DECLARE ro BIT[2]")]
     #[case::frame_definition("DEFFRAME 0 \"rf\":\n    SAMPLE-RATE: 1.0")]
@@ -2800,16 +2912,18 @@ MEASURE 1 ro[1]
     #[case::pulse("PULSE 0 \"rf\" wf")]
     #[case::pragma("PRAGMA FOO")]
     #[case::nop("NOP")]
-    fn is_body_instruction_matches_add_instruction(#[case] quil: &str) {
+    fn section_of_matches_add_instruction(#[case] quil: &str) {
         let instruction = Instruction::from_str(quil).unwrap();
         let mut program = Program::new();
         program.add_instruction(instruction.clone());
         let all_instructions = program.to_instructions();
         assert_eq!(all_instructions.len(), 1, "{quil}");
+        let section = Section::of(&all_instructions[0]);
         assert_eq!(
-            Program::is_body_instruction(&all_instructions[0]),
+            section == Section::Body,
             !program.instructions.is_empty(),
             "{quil}"
         );
+        assert_eq!(program.iter_section(section).count(), 1, "{quil}");
     }
 }

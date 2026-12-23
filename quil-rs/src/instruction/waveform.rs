@@ -69,11 +69,21 @@ impl Quil for WaveformDefinition {
         f: &mut impl std::fmt::Write,
         fall_back_to_debug: bool,
     ) -> crate::quil::ToQuilResult<()> {
-        write!(f, "DEFWAVEFORM {}", self.name)?;
-        write_parameter_string(f, &self.definition.parameters)?;
-        write!(f, ":\n{INDENT}")?;
-        write_join_quil(f, fall_back_to_debug, &self.definition.matrix, ", ", "")
+        write_waveform_definition(f, &self.name, &self.definition, fall_back_to_debug)
     }
+}
+
+/// Write a `DEFWAVEFORM` from its parts, so that it can be written without constructing a [`WaveformDefinition`].
+pub(crate) fn write_waveform_definition(
+    f: &mut impl std::fmt::Write,
+    name: &str,
+    definition: &Waveform,
+    fall_back_to_debug: bool,
+) -> crate::quil::ToQuilResult<()> {
+    write!(f, "DEFWAVEFORM {name}")?;
+    write_parameter_string(f, &definition.parameters)?;
+    write!(f, ":\n{INDENT}")?;
+    write_join_quil(f, fall_back_to_debug, &definition.matrix, ", ", "")
 }
 
 #[cfg(test)]

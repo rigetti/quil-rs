@@ -37,7 +37,7 @@ use super::{
     },
     scheduling::{ComputedScheduleItem, Schedule, Seconds, TimeSpan},
     CalibrationExpansion, CalibrationSource, Calibrations, DefGateSequenceExpansion,
-    ExpansionResult, FrameSet, InstructionIndex, MemoryRegion, Program, Result, SourceMap,
+    ExpansionResult, FrameSet, InstructionIndex, MemoryRegion, Program, Result, Section, SourceMap,
     SourceMapEntry, SourceMapIndexable,
 };
 
@@ -880,7 +880,7 @@ impl Program {
                 new_qubits.extend(i.get_qubits().into_iter().cloned());
             })
             .map(|i| {
-                if !Program::is_body_instruction(&i) {
+                if Section::of(&i) != Section::Body {
                     return Err(PyValueError::new_err(
                         "only body instructions (not definitions or PRAGMA EXTERN) can be set by index; \
                          use add_instruction(s) to add definitions or PRAGMA EXTERN",

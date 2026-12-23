@@ -188,20 +188,37 @@ impl Quil for Declaration {
         f: &mut impl std::fmt::Write,
         fall_back_to_debug: bool,
     ) -> crate::quil::ToQuilResult<()> {
-        write!(f, "DECLARE {} ", self.name)?;
-        self.size.write(f, fall_back_to_debug)?;
-        if let Some(shared) = &self.sharing {
-            write!(f, " SHARING {}", shared.name)?;
-            if !shared.offsets.is_empty() {
-                write!(f, " OFFSET")?;
-                for offset in shared.offsets.iter() {
-                    write!(f, " ")?;
-                    offset.write(f, fall_back_to_debug)?;
-                }
+        write_declaration(
+            f,
+            &self.name,
+            &self.size,
+            self.sharing.as_ref(),
+            fall_back_to_debug,
+        )
+    }
+}
+
+/// Write a `DECLARE` from its parts, so that it can be written without constructing a [`Declaration`].
+pub(crate) fn write_declaration(
+    f: &mut impl std::fmt::Write,
+    name: &str,
+    size: &Vector,
+    sharing: Option<&Sharing>,
+    fall_back_to_debug: bool,
+) -> crate::quil::ToQuilResult<()> {
+    write!(f, "DECLARE {name} ")?;
+    size.write(f, fall_back_to_debug)?;
+    if let Some(shared) = sharing {
+        write!(f, " SHARING {}", shared.name)?;
+        if !shared.offsets.is_empty() {
+            write!(f, " OFFSET")?;
+            for offset in shared.offsets.iter() {
+                write!(f, " ")?;
+                offset.write(f, fall_back_to_debug)?;
             }
         }
-        Ok(())
     }
+    Ok(())
 }
 
 #[cfg(test)]

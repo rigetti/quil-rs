@@ -83,16 +83,31 @@ impl Quil for FrameDefinition {
         writer: &mut impl std::fmt::Write,
         fall_back_to_debug: bool,
     ) -> crate::quil::ToQuilResult<()> {
-        write!(writer, "DEFFRAME ")?;
-        self.identifier.write(writer, fall_back_to_debug)?;
-        write!(writer, ":")?;
-        for (key, value) in &self.attributes {
-            write!(writer, "\n{INDENT}{key}: ")?;
-            value.write(writer, fall_back_to_debug)?;
-        }
-
-        Ok(())
+        write_frame_definition(
+            writer,
+            &self.identifier,
+            &self.attributes,
+            fall_back_to_debug,
+        )
     }
+}
+
+/// Write a `DEFFRAME` from its parts, so that it can be written without constructing a [`FrameDefinition`].
+pub(crate) fn write_frame_definition(
+    writer: &mut impl std::fmt::Write,
+    identifier: &FrameIdentifier,
+    attributes: &FrameAttributes,
+    fall_back_to_debug: bool,
+) -> crate::quil::ToQuilResult<()> {
+    write!(writer, "DEFFRAME ")?;
+    identifier.write(writer, fall_back_to_debug)?;
+    write!(writer, ":")?;
+    for (key, value) in attributes {
+        write!(writer, "\n{INDENT}{key}: ")?;
+        value.write(writer, fall_back_to_debug)?;
+    }
+
+    Ok(())
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
