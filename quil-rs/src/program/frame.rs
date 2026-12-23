@@ -199,24 +199,6 @@ impl FromIterator<(FrameIdentifier, FrameAttributes)> for FrameSet {
     }
 }
 
-impl IntoIterator for FrameSet {
-    type Item = (FrameIdentifier, FrameAttributes);
-    type IntoIter = indexmap::map::IntoIter<FrameIdentifier, FrameAttributes>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.frames.into_iter()
-    }
-}
-
-impl<'a> IntoIterator for &'a FrameSet {
-    type Item = (&'a FrameIdentifier, &'a FrameAttributes);
-    type IntoIter = indexmap::map::Iter<'a, FrameIdentifier, FrameAttributes>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.frames.iter()
-    }
-}
-
 #[derive(Debug)]
 pub(crate) enum FrameMatchCondition<'a> {
     /// Match all frames in the set
