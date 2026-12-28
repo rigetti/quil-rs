@@ -22,6 +22,7 @@ __all__ = [
     "PickleError",
     "QuilError",
     "SequenceIterator",
+    "SetIterator",
     "ToQuilStringError",
     "ValueError",
     "expression",
@@ -68,6 +69,17 @@ class SequenceIterator:
     This is an internal class not intended for direct construction by Python users.
     """
     def __iter__(self) -> SequenceIterator: ...
+    def __length_hint__(self) -> builtins.int: ...
+    def __next__(self) -> typing.Any: ...
+
+@typing.final
+class SetIterator:
+    r"""
+    A standalone, single-pass iterator over the elements of a [`Set`].
+    
+    This is an internal class not intended for direct construction by Python users.
+    """
+    def __iter__(self) -> SetIterator: ...
     def __length_hint__(self) -> builtins.int: ...
     def __next__(self) -> typing.Any: ...
 
@@ -276,5 +288,53 @@ class _Sequence:
         Raises `ValueError` if `value` is not present.
         
         Part of the `collections.abc.Sequence` interface.
+        """
+
+@typing.final
+class _Set:
+    r"""
+    A Python class that supports the read-only `Set` protocol over data owned by a Rust type.
+    
+    This is an internal class not intended for direct construction by Python users.
+    Some classes in `quil` return this type to provide idiomatic and optimized data access.
+    """
+    def __and__(self, other: typing.Any) -> typing.Any: ...
+    def __contains__(self, value: typing.Any) -> builtins.bool:
+        r"""
+        Return `True` if `value` is an element of the set, otherwise `False`.
+        """
+    def __eq__(self, other: typing.Any) -> typing.Any:
+        r"""
+        Compare equal to any `Set` with the same elements.
+        """
+    def __ge__(self, other: typing.Any) -> typing.Any: ...
+    def __gt__(self, other: typing.Any) -> typing.Any: ...
+    def __iter__(self) -> SetIterator:
+        r"""
+        Get an iterator over the set's elements.
+        """
+    def __le__(self, other: typing.Any) -> typing.Any: ...
+    def __len__(self) -> builtins.int:
+        r"""
+        Return the number of elements in the set.
+        """
+    def __lt__(self, other: typing.Any) -> typing.Any: ...
+    def __or__(self, other: typing.Any) -> typing.Any: ...
+    def __rand__(self, other: typing.Any) -> typing.Any: ...
+    def __repr__(self) -> builtins.str: ...
+    def __ror__(self, other: typing.Any) -> typing.Any: ...
+    def __rsub__(self, other: typing.Any) -> typing.Any: ...
+    def __rxor__(self, other: typing.Any) -> typing.Any: ...
+    def __sub__(self, other: typing.Any) -> typing.Any: ...
+    def __xor__(self, other: typing.Any) -> typing.Any: ...
+    @classmethod
+    def _from_iterable(cls, iterable: typing.Any) -> set:
+        r"""
+        Used by the operators inherited from `collections.abc.Set` to build their results,
+        which are always built-in `set`s.
+        """
+    def isdisjoint(self, other: typing.Any) -> typing.Any:
+        r"""
+        Return `True` if this set has no elements in common with `other`.
         """
 

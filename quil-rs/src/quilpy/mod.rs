@@ -28,7 +28,8 @@ pub(crate) use deprecations::{
 };
 pub(crate) use migrations::{aliased, Migrate};
 pub(crate) use views::{
-    Mapping, MappingIterator, MutableMapping, MutableSequence, Sequence, SequenceIterator,
+    Mapping, MappingIterator, MutableMapping, MutableSequence, Sequence, SequenceIterator, Set,
+    SetIterator,
 };
 
 create_init_submodule! {
@@ -38,6 +39,8 @@ create_init_submodule! {
         SequenceIterator,
         Mapping,
         MutableMapping,
+        Set,
+        SetIterator,
         MappingIterator
     ],
     errors: [

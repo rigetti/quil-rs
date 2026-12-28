@@ -16,6 +16,7 @@ __all__ = [
     "CalibrationExpansion",
     "CalibrationSet",
     "CalibrationSource",
+    "CalibrationsView",
     "ComputedScheduleError",
     "ControlFlowGraph",
     "FrameSet",
@@ -230,6 +231,80 @@ class CalibrationSource:
         def __len__(self) -> builtins.int: ...
         def __new__(cls, _0: instructions.MeasureCalibrationIdentifier) -> CalibrationSource.MeasureCalibration: ...
     
+
+@typing.final
+class CalibrationsView:
+    r"""
+    A live, read-only view of a [`Program`]'s calibrations.
+    
+    It offers the read-only parts of `CalibrationSet`'s interface,
+    always reflecting the current state of the program.
+    Methods that would change the calibrations are deliberately absent.
+    
+    # Why this holds a `Py<Program>`
+    
+    The other views (`SequenceOf`, `MappingOf`, `SetOf`) each wrap a _single_ collection
+    behind a Python `collections.abc` interface, and are built from closures over the program.
+    Calibrations don't fit that mold:
+    there are two ordered collections (regular and measure calibrations)
+    plus operations that need both (`expand`, `get_match_for_*`, `to_instructions`).
+    Neither can be a `Mapping`, because `CalibrationIdentifier` is mutable and unhashable,
+    so the view is a bespoke class that keeps the program and delegates to `Calibrations`.
+    
+    # Limitations
+    
+    Python users might reasonably expect `program.calibrations` to be a `CalibrationSet`.
+    This view is not:
+    `isinstance(..., CalibrationSet)` is false, it isn't equal to a `CalibrationSet`,
+    it isn't itself a `Sequence` (only `calibrations` and `measure_calibrations` are),
+    and it has no `insert_*` or `extend` methods
+    (calling them raises an `AttributeError`, rather than silently editing a copy).
+    Operations that need the program raise if it is mutably borrowed at the time.
+    
+    # Mitigations
+    
+    Assigning a `CalibrationSet` _or_ a `CalibrationsView` to `program.calibrations` is supported,
+    so `program.calibrations = program.calibrations` and copying between programs work.
+    The `calibrations` and `measure_calibrations` properties are live sequences,
+    and `program.add_instruction` adds new calibrations.
+    """
+    @property
+    def calibrations(self) -> collections.abc.Sequence[instructions.CalibrationDefinition]:
+        r"""
+        Return a live, read-only sequence of all `CalibrationDefinition`s.
+        """
+    @property
+    def measure_calibrations(self) -> collections.abc.Sequence[instructions.MeasureCalibrationDefinition]:
+        r"""
+        Return a live, read-only sequence of all `MeasureCalibrationDefinition`s.
+        """
+    def __len__(self) -> builtins.int:
+        r"""
+        Return the count of contained calibrations, including measurement calibrations.
+        """
+    def expand(self, instruction: instructions.Instruction, previous_calibrations: typing.Sequence[instructions.Instruction]) -> typing.Optional[builtins.list[instructions.Instruction]]:
+        r"""
+        Given an instruction, return the instructions to which it is expanded if there is a match.
+        Recursively calibrate instructions, returning an error if a calibration directly or indirectly
+        expands into itself.
+        """
+    def get_match_for_gate(self, gate: instructions.Gate) -> typing.Optional[instructions.CalibrationDefinition]:
+        r"""
+        Return the final calibration which matches the gate per the `QuilT` specification.
+        """
+    def get_match_for_measurement(self, measurement: instructions.Measurement) -> typing.Optional[instructions.MeasureCalibrationDefinition]:
+        r"""
+        Returns the last-specified ``MeasureCalibrationDefinition`` that matches the target
+        qubit (if any), or otherwise the last-specified one that specified no qubit.
+        """
+    def is_empty(self) -> builtins.bool:
+        r"""
+        Return true if this contains no calibrations of any kind.
+        """
+    def to_instructions(self) -> builtins.list[instructions.Instruction]:
+        r"""
+        Return the Quil instructions which describe the contained calibrations.
+        """
 
 class ComputedScheduleError(ProgramError):
     r"""
@@ -486,6 +561,17 @@ class Program:
     raises a `ValueError` unless `definition.name == "FOO"`.
     If you modify a mapping while iterating over it, which entries are visited is unspecified.
     
+    The `frames` and `pragma_extern_map` properties are also live `MutableMapping`s,
+    keyed by `FrameIdentifier` and by the extern's name, respectively.
+    The value for each frame is a live, **read-only** mapping of its attributes:
+    to change a frame's attributes, assign a whole new mapping to the frame's key.
+    A `PRAGMA EXTERN` must be stored under the name it declares, and nothing else can be stored.
+    `calibrations` is a live, read-only view
+    that offers the read-only methods of `CalibrationSet`
+    (including live, read-only sequences of its `calibrations` and `measure_calibrations`).
+    `used_qubits` is a live, read-only `collections.abc.Set`;
+    use `set(program.used_qubits)` for a snapshot.
+    
     Like `dict`, these mappings remember the order in which keys were first added,
     and that is the order in which they appear in the program's Quil output.
     Deleting a key preserves the order of the remaining keys,
@@ -621,9 +707,45 @@ class Program:
         This is an alternative alias for `instructions`.
         """
     @property
-    def calibrations(self) -> CalibrationSet: ...
+    def calibrations(self) -> CalibrationsView:
+        r"""
+        Return a live, **read-only** view of the program's calibrations.
+        
+        The view reflects later changes to the program, but cannot itself be used to change them.
+        To change calibrations, add or replace `DEFCAL` instructions
+        (for example, with `add_instruction`) or assign a `CalibrationSet`.
+        See the documentation on the `Program` class for important caveats about such views.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> program = Program.parse("DEFCAL X 0:\n    NOP")
+        >>> calibrations = program.calibrations
+        >>> len(calibrations)
+        1
+        >>> program.add_instructions(Program.parse("DEFCAL Y 0:\n    NOP").to_instructions())
+        >>> [calibration.identifier.name for calibration in calibrations.calibrations]
+        ['X', 'Y']
+        ```
+        """
     @calibrations.setter
-    def calibrations(self, value: CalibrationSet) -> None: ...
+    def calibrations(self, value: CalibrationSet  |  CalibrationsView) -> None:
+        r"""
+        Replace all of the program's calibrations with those of a `CalibrationSet`
+        (or of the view returned by `Program.calibrations`).
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> source = Program.parse("DEFCAL X 0:\n    NOP")
+        >>> program = Program()
+        >>> program.calibrations = source.calibrations
+        >>> len(program.calibrations)
+        1
+        ```
+        """
     @property
     def circuits(self) -> collections.abc.MutableMapping[builtins.str, instructions.CircuitDefinition]:
         r"""
@@ -633,14 +755,37 @@ class Program:
         
         A `CircuitDefinition` can only be stored under its own `name`;
         attempting to store it under another key raises a `ValueError`.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> program = Program.parse("DEFCIRCUIT C:\n    X 0")
+        >>> list(program.circuits)
+        ['C']
+        >>> del program.circuits["C"]
+        >>> len(program.circuits)
+        0
+        ```
         """
     @circuits.setter
-    def circuits(self, value: typing.Mapping[builtins.str, _quil.instructions.CircuitDefinition]) -> None:
+    def circuits(self, value: collections.abc.Mapping[builtins.str, instructions.CircuitDefinition]) -> None:
         r"""
         Replace all of the program's circuit definitions with the entries of the given mapping.
         
         A `CircuitDefinition` can only be stored under its own `name`;
         attempting to store it under another key raises a `ValueError`.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> source = Program.parse("DEFCIRCUIT C:\n    X 0")
+        >>> program = Program()
+        >>> program.circuits = source.circuits
+        >>> list(program.circuits)
+        ['C']
+        ```
         """
     @property
     def declarations(self) -> collections.abc.MutableMapping[builtins.str, instructions.Declaration]:
@@ -650,11 +795,67 @@ class Program:
         This is a view over the same data as `memory_regions`,
         but the returned values are `Declaration`s rather than `MemoryRegion`s.
         See the documentation on the `Program` class for important caveats about such views.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.instructions import Declaration, ScalarType
+        >>> from quil.program import Program
+        >>> program = Program.parse("DECLARE ro BIT[2]")
+        >>> program.declarations["ro"].size.length
+        2
+        >>> program.declarations["theta"] = Declaration("theta", ScalarType.REAL)
+        >>> list(program.declarations)
+        ['ro', 'theta']
+        ```
         """
     @property
-    def frames(self) -> FrameSet: ...
+    def frames(self) -> collections.abc.MutableMapping[instructions.FrameIdentifier, collections.abc.Mapping[builtins.str, instructions.AttributeValue]]:
+        r"""
+        Return a live, mutable view of the program's frame definitions, keyed by `FrameIdentifier`.
+        
+        Each value is itself a live, **read-only** mapping of the frame's attributes.
+        To change a frame's attributes, assign a whole new mapping to the frame's key.
+        See the documentation on the `Program` class for important caveats about such views.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.instructions import AttributeValue, FrameIdentifier, Qubit
+        >>> from quil.program import Program
+        >>> program = Program.parse('DEFFRAME 0 "rf":\n    SAMPLE-RATE: 1.0')
+        >>> frame = FrameIdentifier(name="rf", qubits=[Qubit(0)])
+        >>> list(program.frames) == [frame]
+        True
+        >>> list(program.frames[frame])
+        ['SAMPLE-RATE']
+        >>> program.frames[frame] = {"HARDWARE-OBJECT": AttributeValue.String("q0")}
+        >>> list(program.frames[frame])
+        ['HARDWARE-OBJECT']
+        >>> program.frames[frame]["SAMPLE-RATE"] = AttributeValue.String("x")  # doctest: +ELLIPSIS
+        Traceback (most recent call last):
+            ...
+        TypeError: ...
+        ```
+        """
     @frames.setter
-    def frames(self, value: FrameSet) -> None: ...
+    def frames(self, value: FrameSet  |  collections.abc.Mapping[instructions.FrameIdentifier, collections.abc.Mapping[builtins.str, instructions.AttributeValue]]) -> None:
+        r"""
+        Replace all of the program's frame definitions
+        with a `FrameSet` or a mapping from `FrameIdentifier`s to mappings of attributes.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.instructions import AttributeValue, FrameIdentifier, Qubit
+        >>> from quil.program import Program
+        >>> frame = FrameIdentifier(name="rf", qubits=[Qubit(0)])
+        >>> program = Program()
+        >>> program.frames = {frame: {"HARDWARE-OBJECT": AttributeValue.String("q0")}}
+        >>> len(program.frames)
+        1
+        ```
+        """
     @property
     def gate_definitions(self) -> collections.abc.MutableMapping[builtins.str, instructions.GateDefinition]:
         r"""
@@ -664,14 +865,38 @@ class Program:
         
         A `GateDefinition` can only be stored under its own `name`;
         attempting to store it under another key raises a `ValueError`.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> program = Program.parse("DEFGATE FOO:\n    1, 0\n    0, 1")
+        >>> list(program.gate_definitions)
+        ['FOO']
+        >>> program.gate_definitions["BAR"] = program.gate_definitions["FOO"]  # doctest: +ELLIPSIS
+        Traceback (most recent call last):
+            ...
+        ValueError: ...
+        ```
         """
     @gate_definitions.setter
-    def gate_definitions(self, value: typing.Mapping[builtins.str, _quil.instructions.GateDefinition]) -> None:
+    def gate_definitions(self, value: collections.abc.Mapping[builtins.str, instructions.GateDefinition]) -> None:
         r"""
         Replace all of the program's gate definitions with the entries of the given mapping.
         
         A `GateDefinition` can only be stored under its own `name`;
         attempting to store it under another key raises a `ValueError`.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> source = Program.parse("DEFGATE FOO:\n    1, 0\n    0, 1")
+        >>> program = Program()
+        >>> program.gate_definitions = source.gate_definitions
+        >>> list(program.gate_definitions)
+        ['FOO']
+        ```
         """
     @property
     def instructions(self) -> collections.abc.MutableSequence[instructions.Instruction]:
@@ -690,6 +915,23 @@ class Program:
         however, you only do so with body instructions, as described above.
         Attempting to add other instructions will raise a `ValueError`;
         use `add_instruction`/`add_instructions` instead.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> program = Program.parse("X 0")
+        >>> instructions = program.instructions
+        >>> program.add_instructions(Program.parse("Y 0").to_instructions())
+        >>> len(instructions)
+        2
+        >>> del instructions[0]
+        >>> program.to_quil()
+        'Y 0\n'
+        >>> instructions[:] = Program.parse("Z 1").to_instructions()
+        >>> program.to_quil()
+        'Z 1\n'
+        ```
         """
     @instructions.setter
     def instructions(self, value: typing.Sequence[_quil.instructions.Instruction]) -> None:
@@ -707,27 +949,120 @@ class Program:
         Return a live, mutable view of the program's memory regions, keyed by name.
         
         See the documentation on the `Program` class for important caveats about such views.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> program = Program.parse("DECLARE ro BIT[2]")
+        >>> list(program.memory_regions)
+        ['ro']
+        >>> del program.memory_regions["ro"]
+        >>> len(program.memory_regions)
+        0
+        ```
         """
     @memory_regions.setter
-    def memory_regions(self, value: typing.Mapping[builtins.str, MemoryRegion]) -> None:
+    def memory_regions(self, value: collections.abc.Mapping[builtins.str, MemoryRegion]) -> None:
         r"""
         Replace all of the program's memory regions with the entries of the given mapping.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> source = Program.parse("DECLARE ro BIT[2]")
+        >>> program = Program()
+        >>> program.memory_regions = source.memory_regions
+        >>> list(program.memory_regions)
+        ['ro']
+        ```
         """
     @property
-    def pragma_extern_map(self) -> builtins.dict[typing.Optional[builtins.str], builtins.list[_quil.instructions.Instruction]]: ...
+    def pragma_extern_map(self) -> collections.abc.MutableMapping[typing.Optional[builtins.str], instructions.Pragma]:
+        r"""
+        Return a live, mutable view of the program's `PRAGMA EXTERN` instructions.
+        
+        The keys are the names being declared extern
+        (the first argument of each pragma), or `None` if a pragma has no such name.
+        A pragma can only be stored under its own key, and must be `PRAGMA EXTERN`;
+        otherwise a `ValueError` is raised.
+        See the documentation on the `Program` class for important caveats about such views.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> program = Program.parse('PRAGMA EXTERN foo "BIT (a: REAL[1])"')
+        >>> list(program.pragma_extern_map)
+        ['foo']
+        >>> extern = program.pragma_extern_map.pop("foo")
+        >>> len(program.pragma_extern_map)
+        0
+        >>> program.pragma_extern_map["foo"] = extern
+        >>> list(program.pragma_extern_map)
+        ['foo']
+        ```
+        """
     @property
-    def used_qubits(self) -> builtins.set[_quil.instructions.Qubit]: ...
+    def used_qubits(self) -> collections.abc.Set[instructions.Qubit]:
+        r"""
+        The qubits used by the program's body instructions, as a live, read-only set.
+        
+        Qubits in definitions (frames, waveforms, calibrations, ...) are not included.
+        See the documentation on the `Program` class for important caveats about such views.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.instructions import Qubit
+        >>> from quil.program import Program
+        >>> program = Program.parse("X 0")
+        >>> used = program.used_qubits
+        >>> used == {Qubit(0)}
+        True
+        >>> program.add_instructions(Program.parse("CNOT 0 1").to_instructions())
+        >>> sorted(used, key=repr) == [Qubit(0), Qubit(1)]
+        True
+        ```
+        """
     @property
     def waveforms(self) -> collections.abc.MutableMapping[builtins.str, instructions.Waveform]:
         r"""
         Return a live, mutable view of the program's waveform definitions, keyed by name.
         
         See the documentation on the `Program` class for important caveats about such views.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> program = Program.parse("DEFWAVEFORM wf:\n    1, 2")
+        >>> list(program.waveforms)
+        ['wf']
+        >>> waveform = program.waveforms.pop("wf")
+        >>> len(program.waveforms)
+        0
+        >>> program.waveforms["wf"] = waveform
+        >>> list(program.waveforms)
+        ['wf']
+        ```
         """
     @waveforms.setter
-    def waveforms(self, value: typing.Mapping[builtins.str, _quil.instructions.Waveform]) -> None:
+    def waveforms(self, value: collections.abc.Mapping[builtins.str, instructions.Waveform]) -> None:
         r"""
         Replace all of the program's waveforms with the entries of the given mapping.
+        
+        # Examples
+        
+        ```python
+        >>> from quil.program import Program
+        >>> source = Program.parse("DEFWAVEFORM wf:\n    1, 2")
+        >>> program = Program()
+        >>> program.waveforms = source.waveforms
+        >>> list(program.waveforms)
+        ['wf']
+        ```
         """
     def __add__(self, rhs: Program) -> Program: ...
     def __eq__(self, other: builtins.object, /) -> builtins.bool: ...

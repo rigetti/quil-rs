@@ -316,6 +316,26 @@ impl ExternPragmaMap {
         self.0.len()
     }
 
+    pub(crate) fn get(&self, key: &Option<String>) -> Option<&Pragma> {
+        self.0.get(key)
+    }
+
+    pub(crate) fn get_index(&self, position: usize) -> Option<(&Option<String>, &Pragma)> {
+        self.0.get_index(position)
+    }
+
+    pub(crate) fn shift_remove(&mut self, key: &Option<String>) -> Option<Pragma> {
+        self.0.shift_remove(key)
+    }
+
+    /// The key under which [`ExternPragmaMap::insert`] would store the given [`Pragma`].
+    pub(crate) fn key_for(pragma: &Pragma) -> Option<String> {
+        match pragma.arguments.first() {
+            Some(PragmaArgument::Identifier(name)) => Some(name.clone()),
+            _ => None,
+        }
+    }
+
     pub(crate) fn iter_pragmas(&self) -> impl Iterator<Item = &Pragma> {
         self.0.values()
     }
@@ -337,13 +357,7 @@ impl ExternPragmaMap {
     /// If the key already exists, the previous [`Pragma`] will be returned, similar to
     /// the behavior of [`IndexMap::insert`].
     pub(crate) fn insert(&mut self, pragma: Pragma) -> Option<Pragma> {
-        self.0.insert(
-            match pragma.arguments.first() {
-                Some(PragmaArgument::Identifier(name)) => Some(name.clone()),
-                _ => None,
-            },
-            pragma,
-        )
+        self.0.insert(Self::key_for(&pragma), pragma)
     }
 
     /// Extend this [`ExternPragmaMap`] with another.

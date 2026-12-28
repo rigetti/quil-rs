@@ -123,6 +123,17 @@ type Result<T> = std::result::Result<T, ProgramError>;
 /// raises a `ValueError` unless `definition.name == "FOO"`.
 /// If you modify a mapping while iterating over it, which entries are visited is unspecified.
 ///
+/// The `frames` and `pragma_extern_map` properties are also live `MutableMapping`s,
+/// keyed by `FrameIdentifier` and by the extern's name, respectively.
+/// The value for each frame is a live, **read-only** mapping of its attributes:
+/// to change a frame's attributes, assign a whole new mapping to the frame's key.
+/// A `PRAGMA EXTERN` must be stored under the name it declares, and nothing else can be stored.
+/// `calibrations` is a live, read-only view
+/// that offers the read-only methods of `CalibrationSet`
+/// (including live, read-only sequences of its `calibrations` and `measure_calibrations`).
+/// `used_qubits` is a live, read-only `collections.abc.Set`;
+/// use `set(program.used_qubits)` for a snapshot.
+///
 /// Like `dict`, these mappings remember the order in which keys were first added,
 /// and that is the order in which they appear in the program's Quil output.
 /// Deleting a key preserves the order of the remaining keys,
@@ -255,10 +266,8 @@ type Result<T> = std::result::Result<T, ProgramError>;
 #[cfg_attr(not(feature = "python"), optipy::strip_pyo3)]
 // Note: many of these fields have manually defined getters and setters in the Python bindings.
 pub struct Program {
-    #[pyo3(get)]
     pub calibrations: Calibrations,
     pub extern_pragma_map: ExternPragmaMap,
-    #[pyo3(get)]
     pub frames: FrameSet,
     pub memory_regions: IndexMap<String, MemoryRegion>,
     pub waveforms: IndexMap<String, Waveform>,
@@ -267,7 +276,6 @@ pub struct Program {
     pub(crate) instructions: Vec<Instruction>,
     // Cache of the qubits used by the body instructions (and only those);
     // see `Program::get_used_qubits`.
-    #[pyo3(get)]
     pub(crate) used_qubits: HashSet<Qubit>,
 }
 

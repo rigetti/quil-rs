@@ -14,12 +14,13 @@
 //!
 //! * `len` returns the number of entries in the collection,
 //! * `get` returns the value for a key, or `None` if there is no such entry, and
-//! * `keys` returns the current keys.
+//! * `keys` describes how to get the keys, as a [`Keys`]; see below.
 //!
 //! A `MutableMapping` allows mutation and additionally needs
 //!
 //! * `insert`, which sets all of a batch of `(key, value)` pairs, and
-//! * `remove`, which removes an entry and returns its value if it had one.
+//! * `remove`, which removes an entry and returns its value if it had one
+//!   (or an error, if creating the value to return fails).
 //!
 //! # Liveness and Iteration
 //!
@@ -28,26 +29,30 @@
 //!
 //! Iteration is not live: we can't derive an iterator from the underlying collection
 //! because we can't (safely) keep it borrowed when we return control to Python.
-//! A sequence can resume from an index that we track on our own,
-//! but a general mapping has no stable position to resume from,
-//! and there's no general cursor we can use to do that.
+//! Instead, an iterator tracks its own position, and the way it does so depends on the [`Keys`]
+//! given when the view was created:
 //!
-//! Thus, to support iteration, we take a snapshot of the keys at the start,
-//! and internally iterate over those keys by index, as we would a sequence.
+//! * [`Keys::positional`] is for collections with a stable order that can be indexed (such as `IndexMap`).
+//!   The iterator remembers an index and asks for the key at that index each time it advances,
+//!   so it needs no memory of its own and no `O(n)` copy of the keys.
+//!   This is the preferred strategy.
+//! * [`Keys::snapshot`] works for any collection, including unordered ones (such as `HashMap`).
+//!   The keys are copied when iteration starts, and the iterator walks through that copy.
 //!
 //! The behavior of iteration when the collection is modified concurrently
 //! (including through the view itself) is **unspecified and subject to change**.
-//! Currently, keys removed after iteration begins are skipped, keys added afterwards are not seen,
-//! and the views returned by `values()` and `items()` may raise `KeyError`
+//! Currently, the positional strategy may skip a key (if an earlier one is removed) and sees keys added
+//! at the end, while the snapshot strategy skips keys removed after iteration begins
+//! and does not see keys added afterwards.
+//! Views returned by `values()` and `items()` may raise `KeyError`
 //! if an entry is removed between iteration and lookup,
 //! but callers should not rely on any of this;
 //! a future strategy may instead raise an error, as Python's built-in `dict` does.
 //!
-//! This is the only strategy supported by every collection,
-//! but it is isolated behind [`KeySource`] and [`KeyCursor`]
-//! so that a cheaper positional strategy for ordered collections can be added later.
-//!
 //! # Ordering
+//!
+//! Positional keys are only meaningful if the order of the collection is stable
+//! and the same each time it is read. Don't use them for hash-based collections.
 //!
 //! Mappings over ordered collections (such as `IndexMap`) must preserve the order of the remaining entries
 //! when one is removed, as Python's `dict` does (use `IndexMap::shift_remove`, not `swap_remove`),
@@ -126,6 +131,9 @@ type GetFn =
 /// Returns the current keys.
 type KeysFn = dyn for<'py> Fn(Python<'py>) -> PyResult<Vec<Py<PyAny>>> + Send + Sync;
 
+/// Returns the key at a position, or `None` if there is none.
+type NthKeyFn = dyn for<'py> Fn(Python<'py>, usize) -> PyResult<Option<Py<PyAny>>> + Send + Sync;
+
 /// Sets every `(key, value)` pair, or none of them if any is invalid.
 type InsertFn =
     dyn for<'py> Fn(Python<'py>, Vec<(Py<PyAny>, Py<PyAny>)>) -> PyResult<()> + Send + Sync;
@@ -167,63 +175,199 @@ pub(crate) fn collect_pairs<'py>(
     Ok(pairs)
 }
 
+/// Gets all of the keys of a `T` at once.
+type AllKeysFn<T, K> = dyn Fn(&T) -> Vec<K> + Send + Sync;
+
+/// Gets the key of a `T` at a position.
+type NthKeyOfFn<T, K> = dyn Fn(&T, usize) -> Option<K> + Send + Sync;
+
+/// The entries of a Python mapping (or iterable of pairs), as `dict.update` accepts them,
+/// extracted eagerly as the given key and value types.
+///
+/// Because they are extracted before a function body runs, nothing is borrowed while they are,
+/// so it is safe for the entries to come from a view of the same owner.
+pub(crate) struct KVPairs<K, V>(pub(crate) Vec<(K, V)>);
+
+impl<'a, 'py, K, V> FromPyObject<'a, 'py> for KVPairs<K, V>
+where
+    K: FromPyObjectOwned<'py>,
+    V: FromPyObjectOwned<'py>,
+{
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        collect_pairs(&obj)?
+            .into_iter()
+            .map(|(key, value)| {
+                Ok((
+                    key.extract::<K>().map_err(Into::into)?,
+                    value.extract::<V>().map_err(Into::into)?,
+                ))
+            })
+            .collect::<PyResult<Vec<_>>>()
+            .map(Self)
+    }
+}
+
+#[cfg(feature = "stubs")]
+impl<K: PyStubType, V: PyStubType> PyStubType for KVPairs<K, V> {
+    fn type_input() -> TypeInfo {
+        abc_mapping_type_info::<K, V>("Mapping")
+    }
+
+    fn type_output() -> TypeInfo {
+        abc_mapping_type_info::<K, V>("Mapping")
+    }
+}
+
+#[cfg(feature = "stubs")]
+impl<K, V> PyRuntimeType for KVPairs<K, V> {
+    fn runtime_type_object(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+        py.import("collections.abc")?.getattr("Mapping")
+    }
+}
+
+/// How the keys of a mapping owned by a `T` are obtained for iteration.
+///
+/// See the module documentation for the details and tradeoffs of each strategy.
+pub(crate) enum Keys<T, K> {
+    /// Get all of the keys at once, when iteration starts.
+    Snapshot(Box<AllKeysFn<T, K>>),
+    /// Get the key at a position, for collections that are ordered and indexable.
+    Positional(Box<NthKeyOfFn<T, K>>),
+}
+
+impl<T, K> Keys<T, K> {
+    /// Copy all of the keys when iteration starts. This works for any collection.
+    pub(crate) fn snapshot(keys: impl Fn(&T) -> Vec<K> + Send + Sync + 'static) -> Self {
+        Self::Snapshot(Box::new(keys))
+    }
+
+    /// Get the key at a given position (counting from zero) in a stable order.
+    pub(crate) fn positional(nth: impl Fn(&T, usize) -> Option<K> + Send + Sync + 'static) -> Self {
+        Self::Positional(Box::new(nth))
+    }
+}
+
+impl<T, K> Keys<T, K>
+where
+    T: PyClass + Sync,
+    <T as PyClass>::Frozen: BorrowMode,
+    K: for<'py> IntoPyObject<'py> + Send + 'static,
+{
+    pub(super) fn into_source(self, owner: &Bound<'_, T>) -> KeySource {
+        let owner = owner.clone().unbind();
+        match self {
+            Self::Snapshot(keys) => KeySource::Snapshot(Arc::new(move |py: Python<'_>| {
+                <T::Frozen as BorrowMode>::with(py, &owner, |obj| keys(obj))?
+                    .into_iter()
+                    .map(|key| key.into_py_any(py))
+                    .collect()
+            })),
+            Self::Positional(nth) => {
+                KeySource::Positional(Arc::new(move |py: Python<'_>, position: usize| {
+                    <T::Frozen as BorrowMode>::with(py, &owner, |obj| nth(obj, position))?
+                        .map(|key| key.into_py_any(py))
+                        .transpose()
+                }))
+            }
+        }
+    }
+}
+
 /// How a [`Mapping`] gets the keys to iterate over.
 #[derive(Clone)]
-enum KeySource {
+pub(super) enum KeySource {
     /// Get all of the keys at once, when iteration starts.
     Snapshot(Arc<KeysFn>),
-    // TODO: Add a `Positional` variant that uses a cursor to get keys one at a time,
-    // so that ordered mappings can avoid cloning the keys.
+    /// Get one key at a time by position.
+    Positional(Arc<NthKeyFn>),
 }
 
 impl KeySource {
     /// The current keys.
-    fn snapshot(&self, py: Python<'_>) -> PyResult<Vec<Py<PyAny>>> {
+    pub(super) fn snapshot(&self, py: Python<'_>) -> PyResult<Vec<Py<PyAny>>> {
         match self {
             Self::Snapshot(keys) => keys(py),
+            Self::Positional(nth) => {
+                let mut keys = Vec::new();
+                while let Some(key) = nth(py, keys.len())? {
+                    keys.push(key);
+                }
+                Ok(keys)
+            }
         }
     }
 
-    fn cursor(&self, py: Python<'_>) -> PyResult<KeyCursor> {
-        match self {
-            Self::Snapshot(_) => Ok(KeyCursor::Snapshot {
+    pub(super) fn cursor(&self, py: Python<'_>) -> PyResult<KeyCursor> {
+        Ok(match self {
+            Self::Snapshot(_) => KeyCursor::Snapshot {
                 keys: self.snapshot(py)?,
                 position: 0,
-            }),
-        }
+            },
+            Self::Positional(nth) => KeyCursor::Positional {
+                nth: Arc::clone(nth),
+                position: 0,
+            },
+        })
     }
 }
 
 /// The state of an in-progress iteration over a [`Mapping`]'s keys.
-enum KeyCursor {
+pub(super) enum KeyCursor {
     Snapshot {
         keys: Vec<Py<PyAny>>,
+        position: usize,
+    },
+    Positional {
+        nth: Arc<NthKeyFn>,
         position: usize,
     },
 }
 
 impl KeyCursor {
-    /// The next candidate key, which may have since been removed from the mapping.
-    fn next_key(&mut self, py: Python<'_>) -> Option<Py<PyAny>> {
+    /// The next candidate key.
+    ///
+    /// If [`Self::may_be_stale`], the key may have since been removed from the mapping.
+    pub(super) fn next_key(&mut self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
         match self {
             Self::Snapshot { keys, position } => {
-                let key = keys.get(*position)?.clone_ref(py);
+                let Some(key) = keys.get(*position) else {
+                    return Ok(None);
+                };
                 *position += 1;
-                Some(key)
+                Ok(Some(key.clone_ref(py)))
+            }
+            Self::Positional { nth, position } => {
+                let key = nth(py, *position)?;
+                if key.is_some() {
+                    *position += 1;
+                }
+                Ok(key)
             }
         }
     }
 
-    /// An upper bound on the number of keys left.
-    fn remaining(&self) -> usize {
+    /// Whether keys from [`Self::next_key`] must be checked against the mapping.
+    pub(super) fn may_be_stale(&self) -> bool {
+        matches!(self, Self::Snapshot { .. })
+    }
+
+    /// An upper bound on the number of keys left, given the current length of the mapping.
+    pub(super) fn remaining(&self, len: usize) -> usize {
         match self {
             Self::Snapshot { keys, position } => keys.len().saturating_sub(*position),
+            Self::Positional { position, .. } => len.saturating_sub(*position),
         }
     }
 
-    fn traverse(&self, visit: &::pyo3::PyVisit<'_>) -> Result<(), ::pyo3::PyTraverseError> {
+    pub(super) fn traverse(
+        &self,
+        visit: &::pyo3::PyVisit<'_>,
+    ) -> Result<(), ::pyo3::PyTraverseError> {
         match self {
             Self::Snapshot { keys, .. } => keys.iter().try_for_each(|key| visit.call(key)),
+            Self::Positional { .. } => Ok(()),
         }
     }
 }
@@ -240,20 +384,19 @@ pub(crate) struct MappingOf<K, V> {
 
 impl<K, V> MappingOf<K, V>
 where
-    K: for<'py> IntoPyObject<'py> + Send,
+    K: for<'py> IntoPyObject<'py> + Send + 'static,
     V: for<'py> IntoPyObject<'py> + Send,
 {
     /// Create a new `MappingOf` over data owned by a Python object.
     ///
     /// See the module documentation for the meaning of each closure.
-    pub(crate) fn new<T, Q, L, G, Ks>(owner: Bound<'_, T>, len: L, get: G, keys: Ks) -> Self
+    pub(crate) fn new<T, Q, L, G>(owner: Bound<'_, T>, len: L, get: G, keys: Keys<T, K>) -> Self
     where
         T: PyClass + Sync,
         <T as PyClass>::Frozen: BorrowMode,
         Q: for<'py> FromPyObjectOwned<'py>,
         L: Fn(&T) -> usize + Send + Sync + 'static,
         G: Fn(&T, &Q) -> Option<V> + Send + Sync + 'static,
-        Ks: Fn(&T) -> Vec<K> + Send + Sync + 'static,
     {
         let len_owner = owner.clone().unbind();
         let len: Arc<LenFn> = Arc::new(move |py: Python<'_>| {
@@ -270,20 +413,14 @@ where
                 .transpose()
         });
 
-        let keys_owner = owner.clone().unbind();
-        let keys: Arc<KeysFn> = Arc::new(move |py: Python<'_>| {
-            <T::Frozen as BorrowMode>::with(py, &keys_owner, |obj| keys(obj))?
-                .into_iter()
-                .map(|key| key.into_py_any(py))
-                .collect()
-        });
+        let keys = keys.into_source(&owner);
 
         Self {
             mapping: Mapping {
                 inner: owner.unbind().into_any(),
                 len,
                 get,
-                keys: KeySource::Snapshot(keys),
+                keys,
             },
             types: PhantomData,
         }
@@ -494,9 +631,9 @@ pub(crate) struct MappingIterator {
 #[pymethods]
 impl MappingIterator {
     fn __next__(&mut self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        while let Some(key) = self.cursor.next_key(py) {
+        while let Some(key) = self.cursor.next_key(py)? {
             // Skip keys that were removed after iteration began.
-            if self.mapping.lookup(py, key.bind(py))?.is_some() {
+            if !self.cursor.may_be_stale() || self.mapping.lookup(py, key.bind(py))?.is_some() {
                 return Ok(key);
             }
         }
@@ -507,8 +644,8 @@ impl MappingIterator {
         slf
     }
 
-    fn __length_hint__(&self) -> usize {
-        self.cursor.remaining()
+    fn __length_hint__(&self, py: Python<'_>) -> usize {
+        self.cursor.remaining((self.mapping.len)(py).unwrap_or(0))
     }
 
     #[gen_stub(skip)]
@@ -532,7 +669,7 @@ pub(crate) struct MutableMappingOf<K, V> {
 
 impl<K, V> MutableMappingOf<K, V>
 where
-    K: for<'py> IntoPyObject<'py> + Send,
+    K: for<'py> IntoPyObject<'py> + Send + 'static,
     V: for<'py> IntoPyObject<'py> + Send,
 {
     /// Create a new `MutableMappingOf` over data owned by a mutable Python object.
@@ -546,11 +683,11 @@ where
     /// Both keys and values are converted before the owner is borrowed,
     /// so `insert` is only called with valid conversions
     /// (but must still check any other requirements of the whole batch before changing anything).
-    pub(crate) fn new<T, Q, VI, L, G, Ks, I, R>(
+    pub(crate) fn new<T, Q, VI, L, G, I, R>(
         owner: Bound<'_, T>,
         len: L,
         get: G,
-        keys: Ks,
+        keys: Keys<T, K>,
         insert: I,
         remove: R,
     ) -> Self
@@ -560,9 +697,8 @@ where
         VI: for<'py> FromPyObjectOwned<'py>,
         L: Fn(&T) -> usize + Send + Sync + 'static,
         G: Fn(&T, &Q) -> Option<V> + Send + Sync + 'static,
-        Ks: Fn(&T) -> Vec<K> + Send + Sync + 'static,
         I: Fn(&mut T, Vec<(Q, VI)>) -> PyResult<()> + Send + Sync + 'static,
-        R: Fn(&mut T, &Q) -> Option<V> + Send + Sync + 'static,
+        R: Fn(&mut T, &Q) -> PyResult<Option<V>> + Send + Sync + 'static,
     {
         let insert_owner = owner.clone().unbind();
         let insert: Arc<InsertFn> = Arc::new(move |py: Python<'_>, pairs| {
@@ -585,13 +721,12 @@ where
                 return Ok(None);
             };
             let mut owner = remove_owner.bind(py).try_borrow_mut()?;
-            remove(&mut owner, &key)
+            remove(&mut owner, &key)?
                 .map(|value| value.into_py_any(py))
                 .transpose()
         });
 
-        let MappingOf { mapping, .. } =
-            MappingOf::<K, V>::new::<T, Q, _, _, _>(owner, len, get, keys);
+        let MappingOf { mapping, .. } = MappingOf::<K, V>::new::<T, Q, _, _>(owner, len, get, keys);
         Self {
             mapping,
             insert,
@@ -797,13 +932,28 @@ mod tests {
         py: Python<'py>,
         entries: &[(&str, i64)],
     ) -> (Bound<'py, Owner>, Bound<'py, MutableMapping>) {
+        make_with(py, entries, false)
+    }
+
+    fn make_with<'py>(
+        py: Python<'py>,
+        entries: &[(&str, i64)],
+        snapshot: bool,
+    ) -> (Bound<'py, Owner>, Bound<'py, MutableMapping>) {
+        let keys = if snapshot {
+            Keys::snapshot(|owner: &Owner| owner.data.keys().cloned().collect())
+        } else {
+            Keys::positional(|owner: &Owner, position| {
+                owner.data.get_index(position).map(|(key, _)| key.clone())
+            })
+        };
         let data = entries.iter().map(|&(k, v)| (k.to_string(), v)).collect();
         let owner = Bound::new(py, Owner { data }).unwrap();
         let mapping = MutableMappingOf::<String, i64>::new(
             owner.clone(),
             |owner: &Owner| owner.data.len(),
             |owner: &Owner, key: &String| owner.data.get(key).copied(),
-            |owner: &Owner| owner.data.keys().cloned().collect(),
+            keys,
             // Stand-in for the validation a real collection would do on a whole batch.
             |owner: &mut Owner, pairs: Vec<(String, i64)>| {
                 if pairs.iter().any(|(_, value)| *value < 0) {
@@ -812,7 +962,7 @@ mod tests {
                 owner.data.extend(pairs);
                 Ok(())
             },
-            |owner: &mut Owner, key: &String| owner.data.shift_remove(key),
+            |owner: &mut Owner, key: &String| Ok(owner.data.shift_remove(key)),
         )
         .into_pyobject(py)
         .unwrap();
@@ -897,40 +1047,55 @@ mod tests {
         });
     }
 
+    fn next_key(iterator: &mut MappingIterator, py: Python<'_>) -> Option<String> {
+        iterator
+            .__next__(py)
+            .ok()
+            .map(|key| key.extract::<String>(py).unwrap())
+    }
+
     #[test]
-    fn iteration_skips_removed_keys_and_views_are_live() {
+    fn snapshot_iteration_skips_removed_keys_and_ignores_new_ones() {
         Python::initialize();
         Python::attach(|py| {
-            let (owner, mapping) = make(py, &[("a", 1), ("b", 2), ("c", 3)]);
-            let base = mapping.as_super().get();
-
-            let mut iterator = base.__iter__(py).unwrap();
-            assert_eq!(iterator.__length_hint__(), 3);
-            assert_eq!(
-                iterator
-                    .__next__(py)
-                    .unwrap()
-                    .extract::<String>(py)
-                    .unwrap(),
-                "a"
-            );
+            let (owner, mapping) = make_with(py, &[("a", 1), ("b", 2), ("c", 3)], true);
+            let mut iterator = mapping.as_super().get().__iter__(py).unwrap();
+            assert_eq!(iterator.__length_hint__(py), 3);
+            assert_eq!(next_key(&mut iterator, py).as_deref(), Some("a"));
             MutableMapping::__delitem__(&mapping, pyany(py, "b")).unwrap();
-            // Keys added after iteration started are not seen.
             owner.borrow_mut().data.insert("d".into(), 4);
-            assert_eq!(
-                iterator
-                    .__next__(py)
-                    .unwrap()
-                    .extract::<String>(py)
-                    .unwrap(),
-                "c"
-            );
-            assert!(iterator.__next__(py).is_err());
+            assert_eq!(next_key(&mut iterator, py).as_deref(), Some("c"));
+            assert_eq!(next_key(&mut iterator, py), None);
+        });
+    }
 
+    #[test]
+    fn positional_iteration_follows_the_current_order() {
+        Python::initialize();
+        Python::attach(|py| {
+            let (owner, mapping) = make_with(py, &[("a", 1), ("b", 2), ("c", 3)], false);
+            let mut iterator = mapping.as_super().get().__iter__(py).unwrap();
+            assert_eq!(iterator.__length_hint__(py), 3);
+            assert_eq!(next_key(&mut iterator, py).as_deref(), Some("a"));
+            // Removing an earlier key shifts the others, but nothing is repeated.
+            MutableMapping::__delitem__(&mapping, pyany(py, "a")).unwrap();
+            assert_eq!(next_key(&mut iterator, py).as_deref(), Some("c"));
+            // Keys added at the end while iterating are seen.
+            owner.borrow_mut().data.insert("d".into(), 4);
+            assert_eq!(next_key(&mut iterator, py).as_deref(), Some("d"));
+            assert_eq!(next_key(&mut iterator, py), None);
+        });
+    }
+
+    #[test]
+    fn views_are_live() {
+        Python::initialize();
+        Python::attach(|py| {
+            let (owner, mapping) = make(py, &[("a", 1)]);
             let keys = Mapping::keys(mapping.as_super()).unwrap();
             let items = Mapping::items(mapping.as_super()).unwrap();
             owner.borrow_mut().data.insert("e".into(), 5);
-            assert_eq!(keys.len().unwrap(), 4);
+            assert_eq!(keys.len().unwrap(), 2);
             assert!(items.contains(("e", 5).into_pyobject(py).unwrap()).unwrap());
         });
     }
@@ -1054,7 +1219,7 @@ mod tests {
                 owner.clone(),
                 |owner: &Owner| owner.data.len(),
                 |owner: &Owner, key: &String| owner.data.get(key).copied(),
-                |owner: &Owner| owner.data.keys().cloned().collect(),
+                Keys::snapshot(|owner: &Owner| owner.data.keys().cloned().collect()),
             )
             .into_pyobject(py)
             .unwrap();
