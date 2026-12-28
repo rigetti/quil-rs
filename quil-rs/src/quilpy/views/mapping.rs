@@ -10,17 +10,21 @@
 //!
 //! # Required Interface
 //!
-//! A [`MappingOf`] is a read-only view and needs three closures when created:
+//! A [`MappingOf`] is a read-only view, created from the owner and a [`MappingSource`],
+//! which provides
 //!
-//! * `len` returns the number of entries in the collection,
-//! * `get` returns the value for a key, or `None` if there is no such entry, and
-//! * `keys` describes how to get the keys, as a [`Keys`]; see below.
+//! * `len`, the number of entries in the collection,
+//! * `get`, the value for a key, or `None` if there is no such entry, and
+//! * `key_at`, the key at a position, used for iteration; see below.
 //!
-//! A `MutableMapping` allows mutation and additionally needs
+//! A [`MutableMappingOf`] allows mutation and needs a [`MutableMappingSource`],
+//! which additionally provides
 //!
 //! * `insert`, which sets all of a batch of `(key, value)` pairs, and
 //! * `remove`, which removes an entry and returns its value if it had one
 //!   (or an error, if creating the value to return fails).
+//!
+//! See [`super::source`] for ready-made sources for common cases.
 //!
 //! # Liveness and Iteration
 //!
@@ -72,7 +76,7 @@
 //! - reject the value because it doesn't match the key, or
 //! - remove the old key and insert a new one.
 //!
-//! You must enforce the invariant in the `insert` closure.
+//! You must enforce the invariant in `insert`.
 //! It receives the whole batch, so it can validate every pair before changing anything,
 //! keeping update operations themselves atomic.
 //! If you choose to remove old keys and insert new ones, it can be done atomically,
@@ -120,6 +124,7 @@ use pyo3_stub_gen::{
 };
 
 use super::borrow::BorrowMode;
+use super::source::{MappingSource, MutableMappingSource};
 
 /// Returns the number of entries.
 type LenFn = dyn for<'py> Fn(Python<'py>) -> PyResult<usize> + Send + Sync;
@@ -387,10 +392,25 @@ where
     K: for<'py> IntoPyObject<'py> + Send + 'static,
     V: for<'py> IntoPyObject<'py> + Send,
 {
-    /// Create a new `MappingOf` over data owned by a Python object.
-    ///
-    /// See the module documentation for the meaning of each closure.
-    pub(crate) fn new<T, Q, L, G>(owner: Bound<'_, T>, len: L, get: G, keys: Keys<T, K>) -> Self
+    /// Create a new `MappingOf` over data owned by a Python object, as described by a source.
+    pub(crate) fn new<S>(owner: Bound<'_, S::Owner>, source: S) -> Self
+    where
+        K: for<'py> FromPyObjectOwned<'py>,
+        S: MappingSource<Key = K, Value = V>,
+        <S::Owner as PyClass>::Frozen: BorrowMode,
+    {
+        let source = Arc::new(source);
+        let (len_source, get_source, keys_source) =
+            (Arc::clone(&source), Arc::clone(&source), source);
+        Self::from_fns::<S::Owner, K, _, _>(
+            owner,
+            move |owner| len_source.len(owner),
+            move |owner, key| get_source.get(owner, key),
+            Keys::positional(move |owner, position| keys_source.key_at(owner, position)),
+        )
+    }
+
+    fn from_fns<T, Q, L, G>(owner: Bound<'_, T>, len: L, get: G, keys: Keys<T, K>) -> Self
     where
         T: PyClass + Sync,
         <T as PyClass>::Frozen: BorrowMode,
@@ -672,18 +692,39 @@ where
     K: for<'py> IntoPyObject<'py> + Send + 'static,
     V: for<'py> IntoPyObject<'py> + Send,
 {
-    /// Create a new `MutableMappingOf` over data owned by a mutable Python object.
-    ///
-    /// `Q` and `VI` are the types that Python keys and values are converted to
-    /// for lookup and insertion.
-    /// See the module documentation for the meaning of each closure.
+    /// Create a new `MutableMappingOf` over data owned by a mutable Python object,
+    /// as described by a source.
     ///
     /// The owner is mutably borrowed (at runtime) for the duration of each mutation,
     /// so a mutation fails with an error if the owner is already borrowed.
     /// Both keys and values are converted before the owner is borrowed,
     /// so `insert` is only called with valid conversions
     /// (but must still check any other requirements of the whole batch before changing anything).
-    pub(crate) fn new<T, Q, VI, L, G, I, R>(
+    pub(crate) fn new<S>(owner: Bound<'_, S::Owner>, source: S) -> Self
+    where
+        K: for<'py> FromPyObjectOwned<'py>,
+        S: MutableMappingSource<Key = K, Value = V>,
+        S::Owner: PyClass<Frozen = False>,
+    {
+        let source = Arc::new(source);
+        let (len_source, get_source, keys_source, insert_source, remove_source) = (
+            Arc::clone(&source),
+            Arc::clone(&source),
+            Arc::clone(&source),
+            Arc::clone(&source),
+            source,
+        );
+        Self::from_fns::<S::Owner, K, S::Input, _, _, _, _>(
+            owner,
+            move |owner| len_source.len(owner),
+            move |owner, key| get_source.get(owner, key),
+            Keys::positional(move |owner, position| keys_source.key_at(owner, position)),
+            move |owner, pairs| insert_source.insert(owner, pairs),
+            move |owner, key| remove_source.remove(owner, key),
+        )
+    }
+
+    fn from_fns<T, Q, VI, L, G, I, R>(
         owner: Bound<'_, T>,
         len: L,
         get: G,
@@ -726,7 +767,8 @@ where
                 .transpose()
         });
 
-        let MappingOf { mapping, .. } = MappingOf::<K, V>::new::<T, Q, _, _>(owner, len, get, keys);
+        let MappingOf { mapping, .. } =
+            MappingOf::<K, V>::from_fns::<T, Q, _, _>(owner, len, get, keys);
         Self {
             mapping,
             insert,
@@ -949,7 +991,7 @@ mod tests {
         };
         let data = entries.iter().map(|&(k, v)| (k.to_string(), v)).collect();
         let owner = Bound::new(py, Owner { data }).unwrap();
-        let mapping = MutableMappingOf::<String, i64>::new(
+        let mapping = MutableMappingOf::<String, i64>::from_fns(
             owner.clone(),
             |owner: &Owner| owner.data.len(),
             |owner: &Owner, key: &String| owner.data.get(key).copied(),
@@ -1215,7 +1257,7 @@ mod tests {
                 },
             )
             .unwrap();
-            let mapping: Bound<'_, Mapping> = MappingOf::<String, i64>::new(
+            let mapping: Bound<'_, Mapping> = MappingOf::<String, i64>::from_fns(
                 owner.clone(),
                 |owner: &Owner| owner.data.len(),
                 |owner: &Owner, key: &String| owner.data.get(key).copied(),

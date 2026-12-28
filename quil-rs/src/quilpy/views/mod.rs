@@ -87,6 +87,7 @@ mod borrow;
 pub(crate) mod mapping;
 pub(crate) mod sequence;
 pub(crate) mod set;
+pub(crate) mod source;
 
 use pyo3::prelude::*;
 
@@ -97,6 +98,7 @@ pub(crate) use sequence::{
     IteratorOf, MutableSequence, MutableSequenceOf, Sequence, SequenceIterator, SequenceOf,
 };
 pub(crate) use set::{Set, SetIterator, SetOf};
+pub(crate) use source::{field, FnSource, IndexMapSource, MappingSource, MutableMappingSource};
 
 /// Register all of the view classes with the corresponding `collections.abc` classes.
 pub(crate) fn register_abcs(py: Python<'_>) -> PyResult<()> {

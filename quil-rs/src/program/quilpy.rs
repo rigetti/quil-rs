@@ -203,29 +203,7 @@ impl Program {
     fn py_pragma_extern_map(
         slf: Bound<'_, Self>,
     ) -> views::MutableMappingOf<Option<String>, Pragma> {
-        views::MutableMappingOf::new(
-            slf,
-            |program: &Program| program.extern_pragma_map.len(),
-            |program: &Program, key: &Option<String>| program.extern_pragma_map.get(key).cloned(),
-            views::Keys::positional(|program: &Program, position| {
-                program
-                    .extern_pragma_map
-                    .get_index(position)
-                    .map(|(key, _)| key.clone())
-            }),
-            |program: &mut Program, pairs: Vec<(Option<String>, Pragma)>| {
-                for (key, pragma) in &pairs {
-                    check_extern_pragma(key, pragma)?;
-                }
-                for (_, pragma) in pairs {
-                    program.extern_pragma_map.insert(pragma);
-                }
-                Ok(())
-            },
-            |program: &mut Program, key: &Option<String>| {
-                Ok(program.extern_pragma_map.shift_remove(key))
-            },
-        )
+        views::MutableMappingOf::new(slf, ExternPragmaMapSource)
     }
 
     /// Return a live, mutable view of the program's frame definitions, keyed by `FrameIdentifier`.
@@ -257,41 +235,8 @@ impl Program {
     fn py_frames(
         slf: Bound<'_, Self>,
     ) -> views::MutableMappingOf<FrameIdentifier, views::MappingOf<String, AttributeValue>> {
-        let get_owner = slf.clone().unbind();
-        views::MutableMappingOf::new(
-            slf,
-            |program: &Program| program.frames.frames.len(),
-            move |program: &Program, identifier: &FrameIdentifier| {
-                program.frames.frames.contains_key(identifier).then(|| {
-                    Python::attach(|py| {
-                        frame_attributes_view(get_owner.bind(py).clone(), identifier)
-                    })
-                })
-            },
-            views::Keys::positional(|program: &Program, position| {
-                program
-                    .frames
-                    .frames
-                    .get_index(position)
-                    .map(|(identifier, _)| identifier.clone())
-            }),
-            |program: &mut Program,
-             pairs: Vec<(FrameIdentifier, views::KVPairs<String, AttributeValue>)>| {
-                program
-                    .frames
-                    .frames
-                    .extend(pairs.into_iter().map(|(identifier, attributes)| {
-                        (identifier, attributes.0.into_iter().collect())
-                    }));
-                Ok(())
-            },
-            |program: &mut Program, identifier: &FrameIdentifier| {
-                let Some(attributes) = program.frames.frames.shift_remove(identifier) else {
-                    return Ok(None);
-                };
-                Python::attach(|py| frozen_attributes_view(py, attributes)).map(Some)
-            },
-        )
+        let program = slf.clone().unbind();
+        views::MutableMappingOf::new(slf, FramesSource { program })
     }
 
     /// Replace all of the program's frame definitions
@@ -343,21 +288,22 @@ impl Program {
     /// ```
     #[getter(declarations)]
     fn py_declarations(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, Declaration> {
-        string_map_view(
+        views::MutableMappingOf::new(
             slf,
-            |program| &program.memory_regions,
-            |program| &mut program.memory_regions,
-            |name, region: &MemoryRegion| Declaration {
-                name: name.to_string(),
-                size: region.size.clone(),
-                sharing: region.sharing.clone(),
-            },
-            |key, declaration: Declaration| {
-                check_key_matches_name("declaration", key, &declaration.name)?;
-                Ok(MemoryRegion {
-                    size: declaration.size,
-                    sharing: declaration.sharing,
-                })
+            views::IndexMapSource {
+                map: views::field!(Program: memory_regions),
+                view: |name, region: &MemoryRegion| Declaration {
+                    name: name.to_string(),
+                    size: region.size.clone(),
+                    sharing: region.sharing.clone(),
+                },
+                store: |key, declaration: Declaration| {
+                    check_key_matches_name("declaration", key, &declaration.name)?;
+                    Ok(MemoryRegion {
+                        size: declaration.size,
+                        sharing: declaration.sharing,
+                    })
+                },
             },
         )
     }
@@ -379,12 +325,13 @@ impl Program {
     /// ```
     #[getter(memory_regions)]
     fn py_memory_regions(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, MemoryRegion> {
-        string_map_view(
+        views::MutableMappingOf::new(
             slf,
-            |program| &program.memory_regions,
-            |program| &mut program.memory_regions,
-            |_, region: &MemoryRegion| region.clone(),
-            |_, region: MemoryRegion| Ok(region),
+            views::IndexMapSource {
+                map: views::field!(Program: memory_regions),
+                view: |_, region: &MemoryRegion| region.clone(),
+                store: |_, region: MemoryRegion| Ok(region),
+            },
         )
     }
 
@@ -433,12 +380,13 @@ impl Program {
     /// ```
     #[getter(waveforms)]
     fn py_waveforms(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, Waveform> {
-        string_map_view(
+        views::MutableMappingOf::new(
             slf,
-            |program| &program.waveforms,
-            |program| &mut program.waveforms,
-            |_, waveform: &Waveform| waveform.clone(),
-            |_, waveform: Waveform| Ok(waveform),
+            views::IndexMapSource {
+                map: views::field!(Program: waveforms),
+                view: |_, waveform: &Waveform| waveform.clone(),
+                store: |_, waveform: Waveform| Ok(waveform),
+            },
         )
     }
 
@@ -490,12 +438,13 @@ impl Program {
     fn py_gate_definitions(
         slf: Bound<'_, Self>,
     ) -> views::MutableMappingOf<String, GateDefinition> {
-        string_map_view(
+        views::MutableMappingOf::new(
             slf,
-            |program| &program.gate_definitions,
-            |program| &mut program.gate_definitions,
-            |_, definition: &GateDefinition| definition.clone(),
-            store_gate_definition,
+            views::IndexMapSource {
+                map: views::field!(Program: gate_definitions),
+                view: |_, definition: &GateDefinition| definition.clone(),
+                store: |key, value| store_gate_definition(key, value),
+            },
         )
     }
 
@@ -547,12 +496,13 @@ impl Program {
     /// ```
     #[getter(circuits)]
     fn py_circuits(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, CircuitDefinition> {
-        string_map_view(
+        views::MutableMappingOf::new(
             slf,
-            |program| &program.circuits,
-            |program| &mut program.circuits,
-            |_, circuit: &CircuitDefinition| circuit.clone(),
-            store_circuit_definition,
+            views::IndexMapSource {
+                map: views::field!(Program: circuits),
+                view: |_, circuit: &CircuitDefinition| circuit.clone(),
+                store: |key, value| store_circuit_definition(key, value),
+            },
         )
     }
 
@@ -1223,47 +1173,10 @@ enum FramesArg {
     Mapping(views::KVPairs<FrameIdentifier, views::KVPairs<String, AttributeValue>>),
 }
 
-/// A live, read-only view of the attributes of the frame with the given identifier.
-///
-/// The attributes of a frame are stored inside the program's `FrameSet`, not as a standalone
-/// Python-visible object, so there is nothing for a nested mapping to hold on to directly.
-/// Instead, the view keeps the program and looks the frame up by its identifier on every access,
-/// which is what makes it live: later changes to the frame's attributes
-/// (e.g., by assigning to `program.frames[frame]`) are visible through it.
-/// If the frame is removed from the program, the view reads as empty.
-///
-/// The view is read-only so that `program.frames[frame]["ATTR"] = value`
-/// raises a `TypeError` rather than silently modifying a temporary copy.
-/// Replace a frame's attributes by assigning a whole mapping to `program.frames[frame]`.
-fn frame_attributes_view(
-    program: Bound<'_, Program>,
-    identifier: &FrameIdentifier,
-) -> views::MappingOf<String, AttributeValue> {
-    fn attributes<'a>(
-        program: &'a Program,
-        identifier: &FrameIdentifier,
-    ) -> Option<&'a FrameAttributes> {
-        program.frames.frames.get(identifier)
-    }
-    let (len_id, get_id, keys_id) = (identifier.clone(), identifier.clone(), identifier.clone());
-    views::MappingOf::new(
-        program,
-        move |program: &Program| attributes(program, &len_id).map_or(0, |attrs| attrs.len()),
-        move |program: &Program, name: &String| {
-            attributes(program, &get_id).and_then(|attrs| attrs.get(name).cloned())
-        },
-        views::Keys::positional(move |program: &Program, position| {
-            attributes(program, &keys_id)
-                .and_then(|attrs| attrs.get_index(position))
-                .map(|(name, _)| name.clone())
-        }),
-    )
-}
-
 /// Owner of the attributes of a frame that is no longer in a program.
 ///
 /// `MutableMappingOf::remove` (as used by `program.frames.pop(frame)`) must return the same
-/// value type as `get`, which is the live [`frame_attributes_view`].
+/// value type as `get`, which is the live view of a frame's attributes (a `MappingOf` over [`FrameAttributesSource`]).
 /// But once a frame is removed, a live view would read as empty, which is useless to the caller.
 /// So the removed attributes are moved into this object, which owns them,
 /// and the returned mapping views it rather than the program.
@@ -1273,7 +1186,7 @@ struct RemovedFrameAttributes(FrameAttributes);
 
 /// A read-only snapshot view of attributes that were removed from a program.
 ///
-/// This is a `collections.abc.Mapping` of the same type as [`frame_attributes_view`]
+/// This is a `collections.abc.Mapping` of the same type as the live view of a frame's attributes
 /// but that stays valid and unchanged no matter what happens to the program afterward.
 ///
 /// # Errors
@@ -1288,55 +1201,167 @@ fn frozen_attributes_view(
     let owner = Bound::new(py, RemovedFrameAttributes(attributes))?;
     Ok(views::MappingOf::new(
         owner,
-        |owner: &RemovedFrameAttributes| owner.0.len(),
-        |owner: &RemovedFrameAttributes, name: &String| owner.0.get(name).cloned(),
-        views::Keys::positional(|owner: &RemovedFrameAttributes, position| {
-            owner.0.get_index(position).map(|(name, _)| name.clone())
-        }),
+        views::FnSource::new(
+            |owner: &RemovedFrameAttributes| owner.0.len(),
+            |owner: &RemovedFrameAttributes, name: &String| owner.0.get(name).cloned(),
+            |owner: &RemovedFrameAttributes, position| {
+                owner.0.get_index(position).map(|(name, _)| name.clone())
+            },
+        ),
     ))
 }
 
-/// A view of a program's [`IndexMap<String, S>`] field as a live,
-/// mutable Python mapping whose values are of type `V`.
+/// The `pragma_extern_map` of a [`Program`].
 ///
-/// The `store` function converts a value from Python into the stored type
-/// and is the place to enforce that a value's own name matches the key it is stored under;
-/// it is called for every entry of a batch before any of them are stored.
-fn string_map_view<S: 'static, V, VI>(
-    slf: Bound<'_, Program>,
-    map: fn(&Program) -> &IndexMap<String, S>,
-    map_mut: fn(&mut Program) -> &mut IndexMap<String, S>,
-    view: fn(&str, &S) -> V,
-    store: fn(&str, VI) -> PyResult<S>,
-) -> views::MutableMappingOf<String, V>
-where
-    V: for<'py> IntoPyObject<'py> + Send + 'static,
-    VI: for<'py> FromPyObjectOwned<'py> + 'static,
-{
-    views::MutableMappingOf::new(
-        slf,
-        move |program: &Program| map(program).len(),
-        move |program: &Program, key: &String| map(program).get(key).map(|value| view(key, value)),
-        views::Keys::positional(move |program: &Program, position| {
-            map(program).get_index(position).map(|(key, _)| key.clone())
-        }),
-        move |program: &mut Program, pairs: Vec<(String, VI)>| {
-            let entries = pairs
+/// An entry's key is derived from its value,
+/// so only `PRAGMA EXTERN`s stored under that key are accepted.
+struct ExternPragmaMapSource;
+
+impl views::MappingSource for ExternPragmaMapSource {
+    type Owner = Program;
+    type Key = Option<String>;
+    type Value = Pragma;
+
+    fn len(&self, program: &Program) -> usize {
+        program.extern_pragma_map.len()
+    }
+
+    fn get(&self, program: &Program, key: &Option<String>) -> Option<Pragma> {
+        program.extern_pragma_map.get(key).cloned()
+    }
+
+    fn key_at(&self, program: &Program, position: usize) -> Option<Option<String>> {
+        program
+            .extern_pragma_map
+            .get_index(position)
+            .map(|(key, _)| key.clone())
+    }
+}
+
+impl views::MutableMappingSource for ExternPragmaMapSource {
+    type Input = Pragma;
+
+    fn insert(&self, program: &mut Program, pairs: Vec<(Option<String>, Pragma)>) -> PyResult<()> {
+        for (key, pragma) in &pairs {
+            check_extern_pragma(key, pragma)?;
+        }
+        for (_, pragma) in pairs {
+            program.extern_pragma_map.insert(pragma);
+        }
+        Ok(())
+    }
+
+    fn remove(&self, program: &mut Program, key: &Option<String>) -> PyResult<Option<Pragma>> {
+        Ok(program.extern_pragma_map.shift_remove(key))
+    }
+}
+
+/// The `frames` of a [`Program`], whose values are live views of each frame's attributes.
+struct FramesSource {
+    /// The program, from which to make the views of each frame's attributes.
+    program: Py<Program>,
+}
+
+impl views::MappingSource for FramesSource {
+    type Owner = Program;
+    type Key = FrameIdentifier;
+    type Value = views::MappingOf<String, AttributeValue>;
+
+    fn len(&self, program: &Program) -> usize {
+        program.frames.frames.len()
+    }
+
+    fn get(&self, program: &Program, identifier: &FrameIdentifier) -> Option<Self::Value> {
+        program.frames.frames.contains_key(identifier).then(|| {
+            Python::attach(|py| {
+                views::MappingOf::new(
+                    self.program.bind(py).clone(),
+                    FrameAttributesSource {
+                        identifier: identifier.clone(),
+                    },
+                )
+            })
+        })
+    }
+
+    fn key_at(&self, program: &Program, position: usize) -> Option<FrameIdentifier> {
+        program
+            .frames
+            .frames
+            .get_index(position)
+            .map(|(identifier, _)| identifier.clone())
+    }
+}
+
+impl views::MutableMappingSource for FramesSource {
+    type Input = views::KVPairs<String, AttributeValue>;
+
+    fn insert(
+        &self,
+        program: &mut Program,
+        pairs: Vec<(FrameIdentifier, Self::Input)>,
+    ) -> PyResult<()> {
+        program.frames.frames.extend(
+            pairs
                 .into_iter()
-                .map(|(key, value)| {
-                    let value = store(&key, value)?;
-                    Ok((key, value))
-                })
-                .collect::<PyResult<Vec<_>>>()?;
-            map_mut(program).extend(entries);
-            Ok(())
-        },
-        move |program: &mut Program, key: &String| {
-            Ok(map_mut(program)
-                .shift_remove(key)
-                .map(|value| view(key, &value)))
-        },
-    )
+                .map(|(identifier, attributes)| (identifier, attributes.0.into_iter().collect())),
+        );
+        Ok(())
+    }
+
+    fn remove(
+        &self,
+        program: &mut Program,
+        identifier: &FrameIdentifier,
+    ) -> PyResult<Option<Self::Value>> {
+        let Some(attributes) = program.frames.frames.shift_remove(identifier) else {
+            return Ok(None);
+        };
+        Python::attach(|py| frozen_attributes_view(py, attributes)).map(Some)
+    }
+}
+
+/// The attributes of one frame of a [`Program`], as a live, read-only mapping source.
+///
+/// The attributes of a frame are stored inside the program's `FrameSet`, not as a standalone
+/// Python-visible object, so there is nothing for a nested mapping to hold on to directly.
+/// Instead, the view keeps the program and looks the frame up by its identifier on every access,
+/// which is what makes it live: later changes to the frame's attributes
+/// (e.g., by assigning to `program.frames[frame]`) are visible through it.
+/// If the frame is removed from the program, the view reads as empty.
+///
+/// The view is read-only so that `program.frames[frame]["ATTR"] = value`
+/// raises a `TypeError` rather than silently modifying a temporary copy.
+/// Replace a frame's attributes by assigning a whole mapping to `program.frames[frame]`.
+struct FrameAttributesSource {
+    identifier: FrameIdentifier,
+}
+
+impl FrameAttributesSource {
+    fn attributes<'a>(&self, program: &'a Program) -> Option<&'a FrameAttributes> {
+        program.frames.frames.get(&self.identifier)
+    }
+}
+
+impl views::MappingSource for FrameAttributesSource {
+    type Owner = Program;
+    type Key = String;
+    type Value = AttributeValue;
+
+    fn len(&self, program: &Program) -> usize {
+        self.attributes(program)
+            .map_or(0, |attributes| attributes.len())
+    }
+
+    fn get(&self, program: &Program, name: &String) -> Option<AttributeValue> {
+        self.attributes(program)?.get(name).cloned()
+    }
+
+    fn key_at(&self, program: &Program, position: usize) -> Option<String> {
+        self.attributes(program)?
+            .get_index(position)
+            .map(|(name, _)| name.clone())
+    }
 }
 
 /// Replace the contents of a program's [`IndexMap<String, S>`] field
