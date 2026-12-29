@@ -199,6 +199,10 @@ impl Program {
     /// >>> list(program.pragma_extern_map)
     /// ['foo']
     /// ```
+    #[gen_stub(override_return_type(
+        type_repr = "collections.abc.MutableMapping[typing.Optional[builtins.str], _quil.instructions.Pragma]",
+        imports = ("collections.abc", "builtins", "typing", "quil._quil")
+    ))]
     #[getter(pragma_extern_map)]
     fn py_pragma_extern_map(
         slf: Bound<'_, Self>,
@@ -378,6 +382,10 @@ impl Program {
     /// >>> list(program.waveforms)
     /// ['wf']
     /// ```
+    #[gen_stub(override_return_type(
+        type_repr = "collections.abc.MutableMapping[builtins.str, _quil.instructions.Waveform]",
+        imports = ("collections.abc", "builtins", "typing", "quil._quil")
+    ))]
     #[getter(waveforms)]
     fn py_waveforms(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, Waveform> {
         views::MutableMappingOf::new(
@@ -405,6 +413,10 @@ impl Program {
     #[setter(waveforms)]
     fn set_waveforms(
         slf: &Bound<'_, Self>,
+        #[gen_stub(override_type(
+            type_repr = "collections.abc.Mapping[builtins.str, _quil.instructions.Waveform]",
+            imports = ("collections.abc", "builtins", "quil._quil")
+        ))]
         waveforms: views::KVPairs<String, Waveform>,
     ) -> PyResult<()> {
         replace_string_map(
@@ -643,6 +655,10 @@ impl Program {
     /// >>> sorted(used, key=repr) == [Qubit(0), Qubit(1)]
     /// True
     /// ```
+    #[gen_stub(override_return_type(
+        type_repr = "collections.abc.Set[_quil.instructions.Qubit]",
+        imports = ("collections.abc", "builtins", "typing", "quil._quil")
+    ))]
     #[getter]
     fn used_qubits(slf: Bound<'_, Self>) -> views::SetOf<Qubit> {
         views::SetOf::new(

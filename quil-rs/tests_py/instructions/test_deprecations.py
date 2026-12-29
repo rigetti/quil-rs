@@ -12,6 +12,7 @@ import warnings
 
 import pytest
 import quil
+from quil.expression import Expression
 from quil.instructions import (
     CalibrationDefinition,
     CalibrationIdentifier,
@@ -22,6 +23,7 @@ from quil.instructions import (
     Delay,
     FrameIdentifier,
     Gate,
+    GateDefinition,
     MeasureCalibrationDefinition,
     Measurement,
     MemoryReference,
@@ -257,3 +259,54 @@ class TestInstrsGetterDeprecations:
             assert calibration.instrs == calibration.instructions
 
 
+
+
+class TestGateDefinitionConstructor:
+    """`GateDefinition` takes `(name, parameters, specification)`,
+    but still accepts the PyQuil v4 argument order and `matrix` keyword with a warning.
+    """
+
+    MATRIX = [[0, 1], [1, 0]]  # noqa: RUF012
+    PARAMETERS = ["theta"]  # noqa: RUF012
+
+    @pytest.fixture
+    def expected(self):
+        return GateDefinition("MYGATE", [], self.MATRIX)
+
+    @pytest.fixture
+    def expected_with_parameters(self):
+        spec = [[Expression.parse("cos(theta)"), 0], [0, 1]]
+        return GateDefinition("MYGATE", self.PARAMETERS, spec), spec
+
+    def test_current_order_does_not_warn(self, expected):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            assert GateDefinition("MYGATE", [], self.MATRIX) == expected
+            assert GateDefinition("MYGATE", None, self.MATRIX) == expected
+            assert GateDefinition("MYGATE", parameters=[], specification=self.MATRIX) == expected
+
+    def test_specification_only_warns(self, expected):
+        with pytest.warns(DeprecationWarning):
+            assert GateDefinition("MYGATE", self.MATRIX) == expected
+
+    def test_old_order_warns(self, expected_with_parameters):
+        expected, spec = expected_with_parameters
+        with pytest.warns(DeprecationWarning):
+            assert GateDefinition("MYGATE", spec, self.PARAMETERS) == expected
+        with pytest.warns(DeprecationWarning):
+            assert GateDefinition("MYGATE", self.MATRIX, None) == GateDefinition("MYGATE", None, self.MATRIX)
+
+    def test_matrix_keyword_warns(self, expected, expected_with_parameters):
+        with pytest.warns(DeprecationWarning):
+            assert GateDefinition("MYGATE", matrix=self.MATRIX) == expected
+        expected_parameterized, spec = expected_with_parameters
+        with pytest.warns(DeprecationWarning):
+            assert GateDefinition("MYGATE", self.PARAMETERS, matrix=spec) == expected_parameterized
+
+    def test_invalid_combinations(self):
+        with pytest.raises(quil.ValueError):
+            GateDefinition("MYGATE", [], self.MATRIX, matrix=self.MATRIX)
+        with pytest.raises(TypeError):
+            GateDefinition("MYGATE")  # pyright: ignore
+        with pytest.raises(TypeError):
+            GateDefinition("MYGATE", 3, 4)  # pyright: ignore

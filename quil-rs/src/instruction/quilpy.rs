@@ -366,21 +366,23 @@ impl PyInstruction {
 
     /// Return true if the instruction is a Quil-T instruction, and false otherwise.
     #[staticmethod]
-    fn is_quil_t(slf: &Bound<'_, Self>) -> PyResult<bool> {
-        Err(not_impl("is_quil_t", slf))
+    fn is_quil_t() -> PyResult<bool> {
+        Err(not_impl_err("to_quil_or_debug", "this type"))
     }
+}
+
+fn not_impl_err(method: &'static str, name_str: &str) -> PyErr {
+    PyNotImplementedError::new_err(format!("`{method}` is not implemented for {name_str}"))
 }
 
 fn not_impl<'py>(method: &'static str, obj: &Bound<'py, PyAny>) -> PyErr {
     if let Ok(name) = obj.get_type().name() {
         if let Ok(name_str) = name.to_str() {
-            return PyNotImplementedError::new_err(format!(
-                "`{method}` is not implemented for {name_str}"
-            ));
+            return not_impl_err(method, name_str);
         }
     }
 
-    PyNotImplementedError::new_err(format!("`{method}` is not implemented for this type"))
+    not_impl_err(method, "this type")
 }
 
 #[cfg(feature = "stubs")]
@@ -806,6 +808,7 @@ submit! {
                 cls,
                 name: builtins.str,
                 parameters: pyo3_stub_gen.RustType["Vec<ExpressionLike>"],
+                /,
                 qubits: pyo3_stub_gen.RustType["Vec<Qubit>"],
                 instrs: pyo3_stub_gen.RustType["Vec<Instruction>"],
                 modifiers: pyo3_stub_gen.RustType["Option<Vec<GateModifierDesignator>>"] = None,
@@ -816,6 +819,22 @@ submit! {
                     Use `CalibrationDefinition.from_parts` instead.
                 """
 
+            @typing_extensions.deprecated("use `CalibrationDefinition.from_parts` instead")
+            @typing.overload
+            def __new__(
+                cls,
+                *,
+                name: builtins.str,
+                parameters: pyo3_stub_gen.RustType["Vec<ExpressionLike>"],
+                qubits: pyo3_stub_gen.RustType["Vec<Qubit>"],
+                instrs: pyo3_stub_gen.RustType["Vec<Instruction>"],
+                modifiers: pyo3_stub_gen.RustType["Option<Vec<GateModifierDesignator>>"] = None,
+            ) -> CalibrationDefinition:
+                """Create a CalibrationDefinition from its constituent parts.
+
+                .. deprecated:: 5.0.0
+                    Use `CalibrationDefinition.from_parts` instead.
+                """
 
             @typing.overload
             def __new__(
@@ -1006,17 +1025,18 @@ submit! {
                 name: builtins.str,
                 parameters: pyo3_stub_gen.RustType["Vec<ParameterLike>"],
                 qubit_variables: pyo3_stub_gen.RustType["Vec<FormalArgumentLike>"],
-                instructions: pyo3_stub_gen.RustType["Vec<Instruction>"],
+                instructions: pyo3_stub_gen.RustType["Vec<Instruction>"] = [],
             ) -> CircuitDefinition: ...
 
             @typing.overload
-            @typing_extensions.deprecated("`qubits` is deprecated; use `qubits_variables` instead")
+            @typing_extensions.deprecated("`qubits` is deprecated; use `qubit_variables` instead")
             def __new__(
                 cls,
                 name: builtins.str,
                 parameters: pyo3_stub_gen.RustType["Vec<ParameterLike>"],
+                qubit_variables: None = None,
+                instructions: pyo3_stub_gen.RustType["Vec<Instruction>"] = [],
                 *,
-                instructions: pyo3_stub_gen.RustType["Vec<Instruction>"],
                 qubits: pyo3_stub_gen.RustType["Vec<FormalArgumentLike>"],
             ) -> CircuitDefinition: ...
 
@@ -1025,10 +1045,10 @@ submit! {
                 cls,
                 name: builtins.str,
                 parameters: pyo3_stub_gen.RustType["Vec<ParameterLike>"],
+                qubit_variables: pyo3_stub_gen.RustType["Vec<FormalArgumentLike>"],
+                instructions: pyo3_stub_gen.RustType["Vec<Instruction>"] = [],
                 *,
-                instructions: pyo3_stub_gen.RustType["Vec<Instruction>"],
                 qubits: pyo3_stub_gen.RustType["Vec<FormalArgumentLike>"],
-                qubits_variables: pyo3_stub_gen.RustType["Vec<FormalArgumentLike>"],
             ) -> typing.NoReturn:
                 """Passing both `qubits` and `qubit_variables` is not allowed."""
         "#
@@ -1041,6 +1061,9 @@ submit! {
 impl CircuitDefinition {
     #[new]
     #[pyo3(signature = (name, parameters, qubit_variables=None, instructions=Vec::new(), *, qubits = None))]
+    #[pyo3(
+        text_signature = "(name, parameters, qubit_variables=None, instructions=[], *, qubits=None)"
+    )]
     fn __new__<'py>(
         py: Python<'py>,
         name: String,
@@ -1445,27 +1468,41 @@ submit! {
         import typing
         import typing_extensions
 
-        from quil._quil import expression
-
         class GateDefinition:
+            @typing.overload
+            def __new__(
+                cls,
+                name: builtins.str,
+                parameters: pyo3_stub_gen.RustType["Option<Vec<ParameterLike>>"],
+                specification: pyo3_stub_gen.RustType["GateSpecificationLike"],
+            ) -> GateDefinition:
+                """Return a new `GateDefinition` instance with the given name, parameters, and specification."""
+
+            @typing_extensions.deprecated("pass `parameters` before `specification`")
             @typing.overload
             def __new__(
                 cls,
                 name: builtins.str,
                 specification: pyo3_stub_gen.RustType["GateSpecificationLike"],
                 parameters: pyo3_stub_gen.RustType["Option<Vec<ParameterLike>>"] = None,
+                /,
             ) -> GateDefinition:
-                """Return a new `GateDefinition` instance with the given name, specification, and parameters."""
+                """Return a new `GateDefinition` using the PyQuil v4 argument order.
+
+                The arguments `specification` and `parameters` have been swapped,
+                and `parameters` is now required (but may be `None`).
+                """
 
             @typing_extensions.deprecated("`matrix` is deprecated; use `specification` instead")
             @typing.overload
             def __new__(
                 cls,
                 name: builtins.str,
-                matrix: pyo3_stub_gen.RustType["GateSpecificationLike"],
                 parameters: pyo3_stub_gen.RustType["Option<Vec<ParameterLike>>"] = None,
+                *,
+                matrix: pyo3_stub_gen.RustType["GateSpecificationLike"],
             ) -> GateDefinition:
-                """Return a new `GateDefinition` instance with the given name, matrix, and parameters.
+                """Return a new `GateDefinition` using the deprecated `matrix` keyword.
 
                 The argument `matrix` has been renamed `specification`.
                 """
@@ -1473,35 +1510,8 @@ submit! {
     }
 }
 
-#[cfg_attr(feature = "stubs", gen_stub_pymethods)]
-#[pymethods]
 impl GateDefinition {
-    // PyQuil v4 used this constructor signature:
-    // `(name: str, matrix: list[list[Expression]] | np.ndarray | np.matrix, parameters: list[Parameter] | None = None)`.
-    // Relative to the `quil-rs` constructor, this uses the term `specification` instead of `matrix`,
-    // makes `parameters` optional, and swaps the order of those two parameters.
-    //
-    // It's difficult to make a single constructor that is backwards-compatible
-    // without going through a lot of hoops,
-    // and moreover, it's likely PyQuil users were using a subclassed version of `GateDefinition`,
-    // which was managing the argument order in any case.
-    //
-    // Moreover, the `quil` version is a bit cleaner:
-    // - Even though there might not be any `parameters`, when there are some,
-    // it's much more natural to have them come first.
-    // - The `specification` might *not* be a matrix, so it's better to use a more general term.
-    //
-    // Accordingly, this constructor only accepts the `quil` argument order,
-    // and users who were using `GateDefinition` in PyQuil v4 will see a breaking change.
-    // That said, PyQuil _also_ called their subclassed version `DefGate`,
-    // which we can put an alias over, and "fixup" the calling convention there.
-    //
-    // That all said, we *do* support a more flexible `specification` than before.
-
-    /// Construct a new `GateDefinition` instance.
-    #[new]
-    #[pyo3(signature = (name, parameters, specification))]
-    fn __new__(
+    fn build(
         name: String,
         parameters: Option<Seq2<ParameterLike, String>>,
         specification: Via<GateSpecificationLike, GateSpecification>,
@@ -1530,6 +1540,99 @@ impl GateDefinition {
         }
 
         Ok(Self::new(name, parameters, specification)?)
+    }
+}
+
+#[cfg_attr(feature = "stubs", gen_stub_pymethods)]
+#[pymethods]
+impl GateDefinition {
+    // PyQuil v4 used this constructor signature:
+    // `(name: str, matrix: list[list[Expression]] | np.ndarray | np.matrix, parameters: list[Parameter] | None = None)`.
+    // Relative to the `quil-rs` constructor, this uses the term `specification` instead of `matrix`,
+    // makes `parameters` optional, and swaps the order of those two parameters.
+    //
+    // The `quil` signature is `(name, parameters, specification)`; it's more natural to have `parameters`
+    // first, and the `specification` might *not* be a matrix, so a more general term is better.
+    //
+    // For backwards compatibility, we also accept (with a deprecation warning):
+    // - `(name, specification, parameters=None)`, the PyQuil v4 argument order, and
+    // - `(name, parameters=None, *, matrix=specification)`, the PyQuil v4 keyword.
+    //
+    // The two positional orders are told apart by trying the new order first
+    // and then the old order; the type stubs document the accepted forms with overloads.
+
+    /// Construct a new `GateDefinition` instance.
+    #[new]
+    #[pyo3(signature = (name, parameters = None, specification = None, *, matrix = None))]
+    // The actual accepted combinations are described by the overloads in the type stubs.
+    #[pyo3(text_signature = "(name, parameters=..., specification=..., *, matrix=...)")]
+    #[gen_stub(skip)]
+    fn __new__(
+        py: Python<'_>,
+        name: String,
+        parameters: Option<&Bound<'_, PyAny>>,
+        specification: Option<&Bound<'_, PyAny>>,
+        matrix: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<GateDefinition> {
+        type Params = Option<Seq2<ParameterLike, String>>;
+        type Spec = Via<GateSpecificationLike, GateSpecification>;
+
+        let deprecated_order = || {
+            py_deprecated!(
+                py,
+                c"passing `specification` before `parameters` is deprecated; pass `parameters` first"
+            )
+        };
+
+        let (parameters, specification): (Params, Spec) = match (parameters, specification, matrix)
+        {
+            (parameters, None, Some(matrix)) => {
+                py_deprecated!(py, c"`matrix` is deprecated; use `specification` instead")?;
+                (
+                    parameters.map_or(Ok(None), |p| p.extract())?,
+                    matrix.extract()?,
+                )
+            }
+            (_, Some(_), Some(_)) => {
+                return Err(errors::PyValueError::MutuallyExclusive(
+                    "specification".to_string(),
+                    "matrix".to_string(),
+                )
+                .into())
+            }
+            (parameters, Some(specification), None) => {
+                let new_order = parameters
+                    .map_or(Ok(None), |p| p.extract::<Params>())
+                    .and_then(|p| Ok((p, specification.extract::<Spec>()?)));
+                match new_order {
+                    Ok(args) => args,
+                    Err(new_err) => {
+                        let old_order = parameters
+                            .map(|p| p.extract::<Spec>())
+                            .transpose()
+                            .and_then(|spec| Ok((specification.extract::<Params>()?, spec)));
+                        match old_order {
+                            Ok((parameters, Some(spec))) => {
+                                deprecated_order()?;
+                                (parameters, spec)
+                            }
+                            _ => return Err(new_err),
+                        }
+                    }
+                }
+            }
+            (Some(specification), None, None) => {
+                deprecated_order()?;
+                (None, specification.extract()?)
+            }
+            (None, None, None) => {
+                return Err(PyTypeError::new_err(
+                    "GateDefinition.__new__() missing required argument: 'specification'",
+                ))
+            }
+        };
+
+        Self::build(name, parameters, specification)
     }
 
     fn __getnewargs__(&self) -> (String, Vec<String>, GateSpecification) {
@@ -2936,6 +3039,7 @@ impl Capture {
 pickleable_new! {
     impl Delay {
         #[pyo3(signature = (duration, qubits, frame_names = Vec::new()))]
+        #[pyo3(text_signature = "(duration, qubits, frame_names = [])")]
         fn __new__(
             duration: Expression as ExpressionLike,
             qubits: Vec<Qubit>,
@@ -3108,6 +3212,9 @@ impl Pragma {
     /// Initialize a new PRAGMA instruction.
     #[new]
     #[pyo3(signature = (name = None, args = Seq::new(), data = None, *, command = None, freeform_string = None))]
+    #[pyo3(
+        text_signature = "(name = None, args = [], data = None, *, command = None, freeform_string = None)"
+    )]
     fn __new__(
         py: Python<'_>,
         name: Option<String>,
@@ -3255,13 +3362,13 @@ pyo3_stub_gen::inventory::submit! {
 
         class PyQubit:
             @typing.overload
-            def __new__(cls, qubit: builtins.int | FixedQubit) -> FixedQubit:
+            def __new__(cls, qubit: builtins.int | FixedQubit, /) -> FixedQubit:
                 """Create a new `FixedQubit` from an integer or existing `FixedQubit`."""
             @typing.overload
-            def __new__(cls, qubit: builtins.str | FormalArgument) -> FormalArgument:
+            def __new__(cls, qubit: builtins.str | FormalArgument, /) -> FormalArgument:
                 """Create a new `FormalArgument` from a string or existing `FormalArgument`."""
             @typing.overload
-            def __new__(cls, qubit: QubitPlaceholder | None = None) -> QubitPlaceholder:
+            def __new__(cls, qubit: QubitPlaceholder | None = None, /) -> QubitPlaceholder:
                 """Copy the reference to an existing `QubitPlaceholder`,
                 or create a new `QubitPlaceholder` when the argument is `None`.
                 """
@@ -3408,6 +3515,8 @@ pub(crate) struct FormalArgument {
     name: Py<PyString>,
 }
 
+#[cfg_attr(not(feature = "stubs"), optipy::strip_pyo3(only_stubs))]
+#[cfg_attr(feature = "stubs", gen_stub_pymethods)]
 #[pymethods]
 impl FormalArgument {
     #[expect(non_upper_case_globals)]
@@ -3426,6 +3535,7 @@ impl FormalArgument {
     fn __eq__<'py>(
         slf: &Bound<'py, Self>,
         py: Python<'py>,
+        #[gen_stub(override_type(type_repr = "builtins.object", imports = ("builtins")))]
         other: &Bound<'py, Self>,
     ) -> PyResult<bool> {
         slf.get()
@@ -4680,6 +4790,13 @@ mod stubs {
             MemoryReference | Address | DeclarationAt | Declaration | (String, u64)
     );
     impl_stub_type!(PauliArg = FixedQubit | FormalArgument | i64 | String);
+
+    // Only used to describe the `QubitDesignator` type alias, which unions the concrete qubit types
+    // (rather than naming the `Qubit` base class, which `stubtest` treats as a class).
+    struct QubitDesignatorUnion;
+    impl_stub_type!(
+        QubitDesignatorUnion = FixedQubit | FormalArgument | QubitPlaceholder | i64 | String
+    );
     impl_stub_type!(PyMemRef<'_> = MemoryReferenceLike);
 
     // See docs on `TargetLike` and `LabelTargetLike` for why these are separate types.
@@ -4697,6 +4814,9 @@ mod stubs {
         "quil._quil.instructions",
         MemoryReferenceDesignator = MemoryReferenceLike
     );
-    type_alias!("quil._quil.instructions", QubitDesignator = Qubit);
+    type_alias!(
+        "quil._quil.instructions",
+        QubitDesignator = QubitDesignatorUnion
+    );
     type_alias!("quil._quil.instructions", PauliTargetDesignator = PauliArg);
 }

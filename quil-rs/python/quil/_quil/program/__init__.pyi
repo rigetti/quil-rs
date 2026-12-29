@@ -979,7 +979,7 @@ class Program:
         ```
         """
     @property
-    def pragma_extern_map(self) -> collections.abc.MutableMapping[typing.Optional[builtins.str], instructions.Pragma]:
+    def pragma_extern_map(self) -> collections.abc.MutableMapping[typing.Optional[builtins.str], _quil.instructions.Pragma]:
         r"""
         Return a live, mutable view of the program's `PRAGMA EXTERN` instructions.
         
@@ -1005,7 +1005,7 @@ class Program:
         ```
         """
     @property
-    def used_qubits(self) -> collections.abc.Set[instructions.Qubit]:
+    def used_qubits(self) -> collections.abc.Set[_quil.instructions.Qubit]:
         r"""
         The qubits used by the program's body instructions, as a live, read-only set.
         
@@ -1027,7 +1027,7 @@ class Program:
         ```
         """
     @property
-    def waveforms(self) -> collections.abc.MutableMapping[builtins.str, instructions.Waveform]:
+    def waveforms(self) -> collections.abc.MutableMapping[builtins.str, _quil.instructions.Waveform]:
         r"""
         Return a live, mutable view of the program's waveform definitions, keyed by name.
         
@@ -1049,7 +1049,7 @@ class Program:
         ```
         """
     @waveforms.setter
-    def waveforms(self, value: collections.abc.Mapping[builtins.str, instructions.Waveform]) -> None:
+    def waveforms(self, value: collections.abc.Mapping[builtins.str, _quil.instructions.Waveform]) -> None:
         r"""
         Replace all of the program's waveforms with the entries of the given mapping.
         

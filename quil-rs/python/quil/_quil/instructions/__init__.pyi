@@ -115,7 +115,7 @@ __all__ = [
 LabelTargetParameter: TypeAlias = builtins.str  |  TargetPlaceholder  |  Label
 MemoryReferenceDesignator: TypeAlias = MemoryReference  |  expression.Address  |  DeclarationAt  |  Declaration  |  tuple[builtins.str, builtins.int]
 PauliTargetDesignator: TypeAlias = FixedQubit  |  FormalArgument  |  builtins.int  |  builtins.str
-QubitDesignator: TypeAlias = Qubit
+QubitDesignator: TypeAlias = FixedQubit  |  FormalArgument  |  QubitPlaceholder  |  builtins.int  |  builtins.str
 Halt: HaltType
 Nop: NopType
 Wait: WaitType
@@ -333,7 +333,15 @@ class CalibrationDefinition(Instruction):
     def __eq__(self, other: builtins.object, /) -> builtins.bool: ...
     def __getnewargs__(self) -> tuple[CalibrationIdentifier, builtins.list[Instruction]]: ...
     @typing.overload
-    def __new__(cls, name: builtins.str, parameters: typing.Sequence[_quil.expression.Expression  |  builtins.int  |  builtins.float  |  builtins.complex  |  MemoryReference  |  builtins.str], qubits: typing.Sequence[Qubit  |  QubitPlaceholder  |  FixedQubit  |  FormalArgument  |  builtins.int  |  builtins.str], instrs: typing.Sequence[Instruction], modifiers: typing.Optional[typing.Sequence[GateModifier  |  builtins.str]] = None) -> CalibrationDefinition:
+    def __new__(cls, name: builtins.str, parameters: typing.Sequence[_quil.expression.Expression  |  builtins.int  |  builtins.float  |  builtins.complex  |  MemoryReference  |  builtins.str], /, qubits: typing.Sequence[Qubit  |  QubitPlaceholder  |  FixedQubit  |  FormalArgument  |  builtins.int  |  builtins.str], instrs: typing.Sequence[Instruction], modifiers: typing.Optional[typing.Sequence[GateModifier  |  builtins.str]] = None) -> CalibrationDefinition:
+        r"""
+        Create a CalibrationDefinition from its constituent parts.
+        
+        .. deprecated:: 5.0.0
+            Use `CalibrationDefinition.from_parts` instead.
+        """
+    @typing.overload
+    def __new__(cls, *, name: builtins.str, parameters: typing.Sequence[_quil.expression.Expression  |  builtins.int  |  builtins.float  |  builtins.complex  |  MemoryReference  |  builtins.str], qubits: typing.Sequence[Qubit  |  QubitPlaceholder  |  FixedQubit  |  FormalArgument  |  builtins.int  |  builtins.str], instrs: typing.Sequence[Instruction], modifiers: typing.Optional[typing.Sequence[GateModifier  |  builtins.str]] = None) -> CalibrationDefinition:
         r"""
         Create a CalibrationDefinition from its constituent parts.
         
@@ -621,11 +629,11 @@ class CircuitDefinition(Instruction):
     def __eq__(self, other: builtins.object, /) -> builtins.bool: ...
     def __getnewargs__(self) -> tuple[builtins.str, builtins.list[builtins.str], builtins.list[builtins.str], builtins.list[Instruction]]: ...
     @typing.overload
-    def __new__(cls, name: builtins.str, parameters: typing.Sequence[expression.Parameter  |  builtins.str], qubit_variables: typing.Sequence[FormalArgument  |  builtins.str], instructions: typing.Sequence[Instruction]) -> CircuitDefinition: ...
+    def __new__(cls, name: builtins.str, parameters: typing.Sequence[expression.Parameter  |  builtins.str], qubit_variables: typing.Sequence[FormalArgument  |  builtins.str], instructions: typing.Sequence[Instruction] = []) -> CircuitDefinition: ...
     @typing.overload
-    def __new__(cls, name: builtins.str, parameters: typing.Sequence[expression.Parameter  |  builtins.str], *, instructions: typing.Sequence[Instruction], qubits: typing.Sequence[FormalArgument  |  builtins.str]) -> CircuitDefinition: ...
+    def __new__(cls, name: builtins.str, parameters: typing.Sequence[expression.Parameter  |  builtins.str], qubit_variables: None = None, instructions: typing.Sequence[Instruction] = [], *, qubits: typing.Sequence[FormalArgument  |  builtins.str]) -> CircuitDefinition: ...
     @typing.overload
-    def __new__(cls, name: builtins.str, parameters: typing.Sequence[expression.Parameter  |  builtins.str], *, instructions: typing.Sequence[Instruction], qubits: typing.Sequence[FormalArgument  |  builtins.str], qubits_variables: typing.Sequence[FormalArgument  |  builtins.str]) -> typing.NoReturn:
+    def __new__(cls, name: builtins.str, parameters: typing.Sequence[expression.Parameter  |  builtins.str], qubit_variables: typing.Sequence[FormalArgument  |  builtins.str], instructions: typing.Sequence[Instruction] = [], *, qubits: typing.Sequence[FormalArgument  |  builtins.str]) -> typing.NoReturn:
         r"""
         Passing both `qubits` and `qubit_variables` is not allowed.
         """
@@ -1318,8 +1326,15 @@ class FormalArgument(Qubit):
     to provide one that operates more efficiently within the Python runtime,
     and hence this type wraps a `PyString` living in the Python heap.
     """
+    __match_args__: tuple[builtins.str] = ('name',)
     @property
     def name(self) -> str: ...
+    def __eq__(self, other: builtins.object) -> builtins.bool: ...
+    def __getnewargs__(self) -> tuple[str]: ...
+    def __hash__(self) -> builtins.int: ...
+    def __new__(cls, name: str) -> FormalArgument: ...
+    def __repr__(self) -> builtins.str: ...
+    def __str__(self) -> str: ...
 
 class FrameDefinition(Instruction):
     @property
@@ -1589,21 +1604,24 @@ class GateDefinition(Instruction):
     def __getnewargs__(self) -> tuple[builtins.str, builtins.list[builtins.str], GateSpecification]: ...
     def __hash__(self) -> builtins.int: ...
     @typing.overload
-    def __new__(cls, name: builtins.str, specification: GateSpecification  |  PauliSum  |  DefGateSequence  |  typing.Sequence[typing.Sequence[_quil.expression.Expression  |  builtins.int  |  builtins.float  |  builtins.complex  |  MemoryReference  |  builtins.str]]  |  typing.Sequence[builtins.int], parameters: typing.Optional[typing.Sequence[expression.Parameter  |  builtins.str]] = None) -> GateDefinition:
-        r"""
-        Return a new `GateDefinition` instance with the given name, specification, and parameters.
-        """
-    @typing.overload
-    def __new__(cls, name: builtins.str, matrix: GateSpecification  |  PauliSum  |  DefGateSequence  |  typing.Sequence[typing.Sequence[_quil.expression.Expression  |  builtins.int  |  builtins.float  |  builtins.complex  |  MemoryReference  |  builtins.str]]  |  typing.Sequence[builtins.int], parameters: typing.Optional[typing.Sequence[expression.Parameter  |  builtins.str]] = None) -> GateDefinition:
-        r"""
-        Return a new `GateDefinition` instance with the given name, matrix, and parameters.
-        
-        The argument `matrix` has been renamed `specification`.
-        """
-    @typing.overload
     def __new__(cls, name: builtins.str, parameters: typing.Optional[typing.Sequence[expression.Parameter  |  builtins.str]], specification: GateSpecification  |  PauliSum  |  DefGateSequence  |  typing.Sequence[typing.Sequence[_quil.expression.Expression  |  builtins.int  |  builtins.float  |  builtins.complex  |  MemoryReference  |  builtins.str]]  |  typing.Sequence[builtins.int]) -> GateDefinition:
         r"""
-        Construct a new `GateDefinition` instance.
+        Return a new `GateDefinition` instance with the given name, parameters, and specification.
+        """
+    @typing.overload
+    def __new__(cls, name: builtins.str, specification: GateSpecification  |  PauliSum  |  DefGateSequence  |  typing.Sequence[typing.Sequence[_quil.expression.Expression  |  builtins.int  |  builtins.float  |  builtins.complex  |  MemoryReference  |  builtins.str]]  |  typing.Sequence[builtins.int], parameters: typing.Optional[typing.Sequence[expression.Parameter  |  builtins.str]] = None, /) -> GateDefinition:
+        r"""
+        Return a new `GateDefinition` using the PyQuil v4 argument order.
+        
+        The arguments `specification` and `parameters` have been swapped,
+        and `parameters` is now required (but may be `None`).
+        """
+    @typing.overload
+    def __new__(cls, name: builtins.str, parameters: typing.Optional[typing.Sequence[expression.Parameter  |  builtins.str]] = None, *, matrix: GateSpecification  |  PauliSum  |  DefGateSequence  |  typing.Sequence[typing.Sequence[_quil.expression.Expression  |  builtins.int  |  builtins.float  |  builtins.complex  |  MemoryReference  |  builtins.str]]  |  typing.Sequence[builtins.int]) -> GateDefinition:
+        r"""
+        Return a new `GateDefinition` using the deprecated `matrix` keyword.
+        
+        The argument `matrix` has been renamed `specification`.
         """
     def __repr__(self) -> builtins.str:
         r"""
@@ -3052,17 +3070,17 @@ class Qubit:
     def __le__(self, other: builtins.object, /) -> builtins.bool: ...
     def __lt__(self, other: builtins.object, /) -> builtins.bool: ...
     @typing.overload
-    def __new__(cls, qubit: builtins.int | FixedQubit) -> FixedQubit:
+    def __new__(cls, qubit: builtins.int | FixedQubit, /) -> FixedQubit:
         r"""
         Create a new `FixedQubit` from an integer or existing `FixedQubit`.
         """
     @typing.overload
-    def __new__(cls, qubit: builtins.str | FormalArgument) -> FormalArgument:
+    def __new__(cls, qubit: builtins.str | FormalArgument, /) -> FormalArgument:
         r"""
         Create a new `FormalArgument` from a string or existing `FormalArgument`.
         """
     @typing.overload
-    def __new__(cls, qubit: QubitPlaceholder | None = None) -> QubitPlaceholder:
+    def __new__(cls, qubit: QubitPlaceholder | None = None, /) -> QubitPlaceholder:
         r"""
         Copy the reference to an existing `QubitPlaceholder`,
         or create a new `QubitPlaceholder` when the argument is `None`.

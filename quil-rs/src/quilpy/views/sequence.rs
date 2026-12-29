@@ -940,7 +940,7 @@ impl MutableSequence {
     /// Remove and return the item at `index` (the last item by default).
     ///
     /// Raises `IndexError` if the sequence is empty or `index` is out of range.
-    #[pyo3(signature = (index = -1))]
+    #[pyo3(signature = (index = -1), text_signature = "($self, index=-1)")]
     fn pop(slf: &Bound<'_, Self>, index: isize) -> PyResult<Py<PyAny>> {
         let py = slf.py();
         let base = Self::base(slf);
