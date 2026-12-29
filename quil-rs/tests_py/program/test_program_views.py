@@ -11,6 +11,7 @@ from operator import methodcaller
 from typing import Any, ClassVar
 
 import pytest
+import quil
 from hypothesis import settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, rule
@@ -187,7 +188,7 @@ class MappingMachine(ViewMachine):
         if rejected is None:
             return
         value = data.draw(rejected)
-        with pytest.raises(ValueError):
+        with pytest.raises(quil.ValueError):
             self.view[key] = value
         assert dict(self.view) == self.model
 

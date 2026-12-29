@@ -84,14 +84,25 @@
 //! A good candidate is returning the standard `TypeError` if you must manually process a `PyAny`
 //! (although consider [`pyo3::CastError`], which will be more informative).
 //!
-//! On the other hand, avoid using the standard Python `ValueError` type
-//! (used to indicate the argument has the right type, but an inappropriate value)
-//! in favor of defining a new `QuilValueError` type that derives from `QuilError`:
-//! these are almost certainly worth unit testing, and likely aren't valuable for users to catch,
-//! or even if they are, they probably _shouldn't_ be doing so by catching _all_ `ValueError`s,
-//! and even if they really do want to do that, Python has mechanisms to make that work
-//! (but it's slightly more verbose -- a good hint that they probably shouldn't be doing it).
+//! A useful rule of thumb to choose between them:
 //!
+//! - If the error is because the code mirrors a built-in protocol
+//!   (index out of range, key missing, "not in sequence", extended-slice size mismatch),
+//!   raise the standard exception that the built-in would,
+//!   because callers (and `collections.abc` mixin methods) rely on it.
+//! - If the error is because a domain invariant was violated
+//!   (a definition's name doesn't match its key, only body instructions are allowed,
+//!   only `PRAGMA EXTERN` may be stored), raise a type derived from `QuilError`,
+//!   usually our [`ValueError`].
+//!
+//! Note that [`ValueError`] here is _not_ a subclass of Python's built-in `ValueError`,
+//! so `except ValueError` will not catch it; catch `quil.ValueError` or `quil.QuilError`.
+//! Even so, avoid using the standard Python `ValueError` type
+//! in favor of using ours defining or a new domain error that derives from `QuilError`.
+//! These are almost certainly worth unit testing and likely aren't as valuable for users to catch,
+//! or even if they are, they probably _shouldn't_ be doing so by catching _all_ `ValueError`s,
+//! and even if they _really_ do want to do that, Python has mechanisms to make that work
+//! (but it's slightly more verbose -- a good hint that they probably shouldn't be doing it).
 use pyo3::exceptions::PyException;
 use rigetti_pyo3::{create_exception, exception};
 

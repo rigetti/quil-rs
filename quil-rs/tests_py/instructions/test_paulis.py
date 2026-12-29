@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 import pytest
+import quil
 import numpy as np
 from quil.expression import Expression, ExpressionDesignator, Number, Pi, quil_exp
 from quil.instructions import (
@@ -258,7 +259,7 @@ class TestSumConstructor:
     def test_invalid(self, terms: list[PauliTerm], arguments: list[PauliTargetDesignator]):
         """Confirm we get errors for invalid constructions."""
         for args in itertools.combinations_with_replacement([terms, arguments], 3):
-            with pytest.raises((TypeError, ValueError)):
+            with pytest.raises((TypeError, quil.ValueError)):
                 PauliSum(*args)  # pyright: ignore
 
         with pytest.raises(TypeError):
@@ -270,5 +271,5 @@ class TestSumConstructor:
         with pytest.raises(TypeError):
             PauliSum(arguments=terms)  # pyright: ignore
 
-        with pytest.raises(ValueError):
+        with pytest.raises(quil.ValueError):
             PauliSum(arguments)

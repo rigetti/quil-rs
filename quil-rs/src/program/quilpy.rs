@@ -6,7 +6,7 @@ use indexmap::IndexMap;
 use numpy::{Complex64, PyArray2, ToPyArray};
 use pyo3::{
     conversion::FromPyObjectOwned,
-    exceptions::{PyTypeError, PyUnicodeDecodeError, PyValueError},
+    exceptions::{PyTypeError, PyUnicodeDecodeError},
     prelude::*,
     types::{PyBytes, PyFunction, PyRange, PyTuple},
     PyErr,
@@ -182,7 +182,7 @@ impl Program {
     /// The keys are the names being declared extern
     /// (the first argument of each pragma), or `None` if a pragma has no such name.
     /// A pragma can only be stored under its own key, and must be `PRAGMA EXTERN`;
-    /// otherwise a `ValueError` is raised.
+    /// otherwise a `quil.ValueError` is raised.
     /// See the documentation on the `Program` class for important caveats about such views.
     ///
     /// # Examples
@@ -420,7 +420,7 @@ impl Program {
     /// See the documentation on the `Program` class for important caveats about such views.
     ///
     /// A `GateDefinition` can only be stored under its own `name`;
-    /// attempting to store it under another key raises a `ValueError`.
+    /// attempting to store it under another key raises a `quil.ValueError`.
     ///
     /// # Examples
     ///
@@ -432,7 +432,7 @@ impl Program {
     /// >>> program.gate_definitions["BAR"] = program.gate_definitions["FOO"]  # doctest: +ELLIPSIS
     /// Traceback (most recent call last):
     ///     ...
-    /// ValueError: ...
+    /// quil._quil.ValueError: ...
     /// ```
     #[getter(gate_definitions)]
     fn py_gate_definitions(
@@ -451,7 +451,7 @@ impl Program {
     /// Replace all of the program's gate definitions with the entries of the given mapping.
     ///
     /// A `GateDefinition` can only be stored under its own `name`;
-    /// attempting to store it under another key raises a `ValueError`.
+    /// attempting to store it under another key raises a `quil.ValueError`.
     ///
     /// # Examples
     ///
@@ -481,7 +481,7 @@ impl Program {
     /// See the documentation on the `Program` class for important caveats about such views.
     ///
     /// A `CircuitDefinition` can only be stored under its own `name`;
-    /// attempting to store it under another key raises a `ValueError`.
+    /// attempting to store it under another key raises a `quil.ValueError`.
     ///
     /// # Examples
     ///
@@ -509,7 +509,7 @@ impl Program {
     /// Replace all of the program's circuit definitions with the entries of the given mapping.
     ///
     /// A `CircuitDefinition` can only be stored under its own `name`;
-    /// attempting to store it under another key raises a `ValueError`.
+    /// attempting to store it under another key raises a `quil.ValueError`.
     ///
     /// # Examples
     ///
@@ -546,7 +546,7 @@ impl Program {
     /// You can use this view to mutate the program's instructions,
     /// by appending/extending it, inserting/deleting from it, or assigning to a slice of it;
     /// however, you only do so with body instructions, as described above.
-    /// Attempting to add other instructions will raise a `ValueError`;
+    /// Attempting to add other instructions will raise a `quil.ValueError`;
     /// use `add_instruction`/`add_instructions` instead.
     ///
     /// # Examples
@@ -1023,7 +1023,7 @@ impl Program {
         };
 
         if iterations == 0 {
-            return Err(PyValueError::new_err(
+            return Err(errors::ValueError::new_err(
                 "wrap_in_loop got a value of 0 for 'iterations'; \
                  this will produce an empty Program in future releases",
             ));
@@ -1142,7 +1142,7 @@ impl Program {
             })
             .map(|i| {
                 if Section::of(&i) != Section::Body {
-                    return Err(PyValueError::new_err(
+                    return Err(errors::ValueError::new_err(
                         "only body instructions (not definitions or PRAGMA EXTERN) can be set by index; \
                          use add_instruction(s) to add definitions or PRAGMA EXTERN",
                     ));
@@ -1403,7 +1403,7 @@ fn check_key_matches_name(kind: &str, key: &str, name: &str) -> PyResult<()> {
     if key == name {
         Ok(())
     } else {
-        Err(PyValueError::new_err(format!(
+        Err(errors::ValueError::new_err(format!(
             "cannot store {kind} named {name:?} under the key {key:?}; the name and key must match"
         )))
     }
@@ -1411,14 +1411,14 @@ fn check_key_matches_name(kind: &str, key: &str, name: &str) -> PyResult<()> {
 
 fn check_extern_pragma(key: &Option<String>, pragma: &Pragma) -> PyResult<()> {
     if pragma.name != "EXTERN" {
-        return Err(PyValueError::new_err(format!(
+        return Err(errors::ValueError::new_err(format!(
             "only `PRAGMA EXTERN` can be stored in `pragma_extern_map`, not `PRAGMA {}`",
             pragma.name
         )));
     }
     let expected = ExternPragmaMap::key_for(pragma);
     if *key != expected {
-        return Err(PyValueError::new_err(format!(
+        return Err(errors::ValueError::new_err(format!(
             "cannot store a pragma whose name is {expected:?} under the key {key:?}; the name and key must match"
         )));
     }

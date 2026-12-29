@@ -11,7 +11,6 @@ use num_complex::Complex64;
 use pyo3::{
     exceptions::{
         PyDeprecationWarning, PyIndexError, PyNotImplementedError, PyTypeError, PyUserWarning,
-        PyValueError,
     },
     prelude::*,
     types::{IntoPyDict as _, PyComplex, PyDict, PyFloat, PyFrozenSet, PyInt, PyString},
@@ -443,11 +442,11 @@ impl PauliTerm {
                 Self::from_list(arguments, ExpressionLike::from(ONE))
             }
 
-            (Some(Migrate::New(_)), None, None, None) => Err(PyValueError::new_err(
+            (Some(Migrate::New(_)), None, None, None) => Err(errors::ValueError::new_err(
                 "PauliTerm with non-identity operator must have an `index` qubit",
             )),
 
-            _ => Err(PyValueError::new_err(
+            _ => Err(errors::ValueError::new_err(
                 "invalid combination of arguments for PauliTerm constructor",
             )),
         }
@@ -566,7 +565,7 @@ impl PauliTerm {
                 .get(index)
                 .map(|(gate, qubit)| {
                     let qubit_index = arg_as_index(qubit).ok_or_else(|| {
-                        PyValueError::new_err(format!(
+                        errors::ValueError::new_err(format!(
                             "PauliTerm contains non-fixed qubit index: {qubit}"
                         ))
                     })?;
@@ -885,7 +884,7 @@ impl PauliTerm {
         let mut parts = str_pauli_term.match_indices(&['X', 'Y', 'Z', 'I']);
 
         fn err(msg: &str) -> PyErr {
-            PyValueError::new_err(format!("Invalid compact string representation: {msg}"))
+            errors::ValueError::new_err(format!("Invalid compact string representation: {msg}"))
         }
 
         // The first part is the expression, which should have the form `(<coefficient>)*`.
@@ -900,7 +899,7 @@ impl PauliTerm {
         for (idx, qubit) in parts {
             let op_str = &str_pauli_term[last_idx..idx];
             let op = PauliGate::parse(op_str).map_err(|_| {
-                PyValueError::new_err(format!("unknown operator at {idx}: {op_str}"))
+                errors::ValueError::new_err(format!("unknown operator at {idx}: {op_str}"))
             })?;
             last_idx = idx + op_str.len() + qubit.len();
 
@@ -1497,7 +1496,7 @@ impl PauliSum {
 
             // Only given `arguments`, by position or keyword,
             (Some(Migrate::Old(_)), None, None) | (None, None, _) => {
-                Err(PyValueError::new_err("missing argument `terms`"))
+                Err(errors::ValueError::new_err("missing argument `terms`"))
             }
 
             // Given `terms=<list of strings>` or two lists of strings positionally.
@@ -1510,7 +1509,7 @@ impl PauliSum {
                 Err(PyTypeError::new_err("`arguments` must be a list of `str`s"))
             }
 
-            (Some(_), Some(_), Some(_)) => Err(PyValueError::new_err(
+            (Some(_), Some(_), Some(_)) => Err(errors::ValueError::new_err(
                 "too many arguments; use `PauliSum(terms, arguments)`",
             )),
         }

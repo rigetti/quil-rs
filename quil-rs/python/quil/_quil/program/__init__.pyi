@@ -754,7 +754,7 @@ class Program:
         See the documentation on the `Program` class for important caveats about such views.
         
         A `CircuitDefinition` can only be stored under its own `name`;
-        attempting to store it under another key raises a `ValueError`.
+        attempting to store it under another key raises a `quil.ValueError`.
         
         # Examples
         
@@ -774,7 +774,7 @@ class Program:
         Replace all of the program's circuit definitions with the entries of the given mapping.
         
         A `CircuitDefinition` can only be stored under its own `name`;
-        attempting to store it under another key raises a `ValueError`.
+        attempting to store it under another key raises a `quil.ValueError`.
         
         # Examples
         
@@ -864,7 +864,7 @@ class Program:
         See the documentation on the `Program` class for important caveats about such views.
         
         A `GateDefinition` can only be stored under its own `name`;
-        attempting to store it under another key raises a `ValueError`.
+        attempting to store it under another key raises a `quil.ValueError`.
         
         # Examples
         
@@ -876,7 +876,7 @@ class Program:
         >>> program.gate_definitions["BAR"] = program.gate_definitions["FOO"]  # doctest: +ELLIPSIS
         Traceback (most recent call last):
             ...
-        ValueError: ...
+        quil._quil.ValueError: ...
         ```
         """
     @gate_definitions.setter
@@ -885,7 +885,7 @@ class Program:
         Replace all of the program's gate definitions with the entries of the given mapping.
         
         A `GateDefinition` can only be stored under its own `name`;
-        attempting to store it under another key raises a `ValueError`.
+        attempting to store it under another key raises a `quil.ValueError`.
         
         # Examples
         
@@ -913,7 +913,7 @@ class Program:
         You can use this view to mutate the program's instructions,
         by appending/extending it, inserting/deleting from it, or assigning to a slice of it;
         however, you only do so with body instructions, as described above.
-        Attempting to add other instructions will raise a `ValueError`;
+        Attempting to add other instructions will raise a `quil.ValueError`;
         use `add_instruction`/`add_instructions` instead.
         
         # Examples
@@ -986,7 +986,7 @@ class Program:
         The keys are the names being declared extern
         (the first argument of each pragma), or `None` if a pragma has no such name.
         A pragma can only be stored under its own key, and must be `PRAGMA EXTERN`;
-        otherwise a `ValueError` is raised.
+        otherwise a `quil.ValueError` is raised.
         See the documentation on the `Program` class for important caveats about such views.
         
         # Examples

@@ -228,7 +228,7 @@ class MappingSpec:
     """Describes one of the `Program` properties that is a `MutableMapping`.
 
     `value` takes a key and returns a strategy for values that may be stored under it.
-    `rejected` takes a key and returns a strategy for values that must raise `ValueError`
+    `rejected` takes a key and returns a strategy for values that must raise `quil.ValueError`
     when stored under it; by default, that is a value named for some other key (if the
     property stores values under their own names) and otherwise there are no such values.
     """

@@ -1,7 +1,6 @@
 //! Types and helpers for working with [`MemoryReference`] and [`Declaration`] from Python.
 
 use pyo3::{
-    exceptions::PyValueError,
     prelude::*,
     types::{PyAny, PyList, PyTuple},
     CastError, PyTraverseError, PyTypeCheck, PyVisit,
@@ -564,9 +563,9 @@ impl<'a, 'py> FromPyObject<'a, 'py> for MemoryReferenceLike {
             // As above, but from a list of `[str, int]` pair.
             let len = obj.len()?;
             if len != 2 {
-                return Err(PyValueError::new_err(
-                    "expected list of length 2, but got list of length {len}",
-                ));
+                return Err(errors::ValueError::new_err(format!(
+                    "expected list of length 2, but got list of length {len}"
+                )));
             }
             let MemoryReferencePair { name, index } = s.extract()?;
             MemoryReference::new(name, index)

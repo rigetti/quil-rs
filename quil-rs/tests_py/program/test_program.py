@@ -4,6 +4,7 @@ import pickle
 from typing import Optional
 
 import pytest
+import quil
 from syrupy.assertion import SnapshotAssertion
 
 from quil.instructions import Gate, Instruction, Jump, Qubit, QubitPlaceholder, TargetPlaceholder, Measurement, Declaration, JumpWhen, ScalarType, Label
@@ -173,7 +174,7 @@ class TestMutableInstructions:
     )
     def test_definitions_are_rejected_without_changes(self, program: Program, modify):
         before = list(program.instructions)
-        with pytest.raises(ValueError):
+        with pytest.raises(quil.ValueError):
             modify(program.instructions, Declaration("other", ScalarType.INTEGER))
         assert list(program.instructions) == before
         assert "other" not in program.memory_regions
@@ -321,7 +322,7 @@ class TestDefinitionMappingValidation:
     )
     def test_mismatched_names_are_rejected_without_changes(self, definitions: Program, modify):
         before = definitions.copy()
-        with pytest.raises(ValueError):
+        with pytest.raises(quil.ValueError):
             modify(definitions)
         assert definitions == before
 

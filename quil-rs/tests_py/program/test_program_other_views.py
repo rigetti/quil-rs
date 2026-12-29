@@ -4,6 +4,7 @@ from collections.abc import Mapping, MutableMapping, Sequence
 from collections.abc import Set as AbstractSet
 
 import pytest
+import quil
 from quil.instructions import AttributeValue, FrameIdentifier, Instruction, Pragma, Qubit
 from quil.program import CalibrationSet, FrameSet, Program
 
@@ -84,9 +85,9 @@ class TestPragmaExternMap:
     def test_only_extern_pragmas_under_their_own_name_can_be_stored(self):
         program = Program.parse(EXTERNS)
         extern = program.pragma_extern_map["foo"]
-        with pytest.raises(ValueError, match="must match"):
+        with pytest.raises(quil.ValueError, match="must match"):
             program.pragma_extern_map["other"] = extern
-        with pytest.raises(ValueError, match="PRAGMA EXTERN"):
+        with pytest.raises(quil.ValueError, match="PRAGMA EXTERN"):
             program.pragma_extern_map["bar"] = Pragma("OTHER", ["bar"], None)
         assert list(program.pragma_extern_map) == ["foo", "bar"]
 
