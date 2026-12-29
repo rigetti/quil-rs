@@ -114,6 +114,26 @@ def _impl_instruction(ctx: MacroContext, module: str | None = None) -> None:
     logger.info("Processing impl_instruction! macro.")
 
     line = join_lines(iter_delim(ctx.lines, "[]"))
+    body = line.text.strip().removeprefix("impl_instruction!").strip().removeprefix("(").removesuffix(";").removesuffix(")")
+    body = body.strip().removeprefix("[").removesuffix("]")
+
+    # Entries look like `*RustType(variant=..., empty=true)[repr + quil + ..]`,
+    # so commas only separate entries when they're outside of any `()` or `[]`.
+    entries: list[str] = []
+    depth = 0
+    current = ""
+    for char in body:
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            depth -= 1
+        if char == "," and depth == 0:
+            entries.append(current)
+            current = ""
+        else:
+            current += char
+    entries.append(current)
+
     ctx.exported["quil._quil.instructions"].update(
         Item(
             kind=Kind.Class,
@@ -122,8 +142,8 @@ def _impl_instruction(ctx: MacroContext, module: str | None = None) -> None:
             path=ctx.path,
             line=line,
         )
-        for name in line.text.replace(" ", "").removeprefix("impl_instruction!([").removesuffix("]);").split(",")
-        if (rust_name := name.partition("[")[0].strip()) != ""
+        for entry in entries
+        if (m := re.match(r"\s*\*?\s*(?P<name>\w+)", entry)) and (rust_name := m.group("name"))
     )
 
 

@@ -272,7 +272,8 @@ impl DeclarationAt {
     /// assert isinstance(mv, Move)
     /// assert mv.to_quil() == "MOVE x[2] 5"  # x[2] := 5
     /// ```
-    #[pyo3(name = "move", signature = (value, /))]
+    #[pyo3(name = "move")]
+    #[pyo3(signature = (value, /))]
     fn py_move<'py>(&self, py: Python<'py>, value: ArithmeticOperandLike) -> Move {
         Move::new(self.memref(py), value.into())
     }

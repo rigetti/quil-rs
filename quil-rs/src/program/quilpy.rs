@@ -57,6 +57,7 @@ create_init_submodule! {
         OwnedDefGateSequenceExpansion,
         Program,
         PyScheduleSeconds,
+        RemovedFrameAttributes,
         ScheduleSecondsItem,
         TimeSpanSeconds
     ],
@@ -1197,7 +1198,8 @@ enum FramesArg {
 /// So the removed attributes are moved into this object, which owns them,
 /// and the returned mapping views it rather than the program.
 /// It's `frozen` because nothing ever mutates it after creation.
-#[pyo3::pyclass(frozen)]
+#[cfg_attr(feature = "stubs", gen_stub_pyclass)]
+#[pyo3::pyclass(module = "quil._quil.program", frozen)]
 struct RemovedFrameAttributes(FrameAttributes);
 
 /// A read-only snapshot view of attributes that were removed from a program.

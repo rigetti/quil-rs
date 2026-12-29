@@ -29,6 +29,7 @@ __all__ = [
     "Program",
     "ProgramError",
     "QubitGraphError",
+    "RemovedFrameAttributes",
     "ScheduleSeconds",
     "ScheduleSecondsItem",
     "Seconds",
@@ -1393,6 +1394,20 @@ class ProgramError(_quil.QuilError):
     ...
 
 class QubitGraphError(ProgramError):
+    ...
+
+@typing.final
+class RemovedFrameAttributes:
+    r"""
+    Owner of the attributes of a frame that is no longer in a program.
+    
+    `MutableMappingOf::remove` (as used by `program.frames.pop(frame)`) must return the same
+    value type as `get`, which is the live view of a frame's attributes (a `MappingOf` over [`FrameAttributesSource`]).
+    But once a frame is removed, a live view would read as empty, which is useless to the caller.
+    So the removed attributes are moved into this object, which owns them,
+    and the returned mapping views it rather than the program.
+    It's `frozen` because nothing ever mutates it after creation.
+    """
     ...
 
 class ScheduleSeconds:

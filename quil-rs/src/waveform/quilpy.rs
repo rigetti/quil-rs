@@ -143,12 +143,21 @@ fn call_on_py_any_rust<'py>(f: &Bound<'py, PyAny>, x: &PyAnyRust) -> PyResult<Py
     Ok(PyAnyRust(f.call1((x,))?.unbind()))
 }
 
-#[cfg_attr(feature = "stubs", gen_stub_pymethods)]
-#[pymethods]
-impl crate::instruction::Waveform {
-    #[new]
-    fn __new__(matrix: Seq2<ExpressionLike, Expression>, parameters: Vec<String>) -> Self {
-        Self::new(matrix.into(), parameters)
+// This is in its own module so that `Waveform` can refer to the instruction type,
+// rather than the (generic) `waveform::Waveform` imported above.
+// We could use the full path in the `impl` block, but other than being a little ugly,
+// our homegrown PyO3 linter doesn't like it, and it's easier to make that work here.
+mod instruction_waveform {
+    use super::*;
+    use crate::instruction::Waveform;
+
+    #[cfg_attr(feature = "stubs", gen_stub_pymethods)]
+    #[pymethods]
+    impl Waveform {
+        #[new]
+        fn __new__(matrix: Seq2<ExpressionLike, Expression>, parameters: Vec<String>) -> Self {
+            Self::new(matrix.into(), parameters)
+        }
     }
 }
 
