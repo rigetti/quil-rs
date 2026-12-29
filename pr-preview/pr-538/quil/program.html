@@ -41,10 +41,10 @@
                                 <a class="function" href="#BasicBlock.gate_depth">gate_depth</a>
                         </li>
                         <li>
-                                <a class="variable" href="#BasicBlock.terminator">terminator</a>
+                                <a class="variable" href="#BasicBlock.instructions">instructions</a>
                         </li>
                         <li>
-                                <a class="variable" href="#BasicBlock.instructions">instructions</a>
+                                <a class="variable" href="#BasicBlock.terminator">terminator</a>
                         </li>
                         <li>
                                 <a class="variable" href="#BasicBlock.label">label</a>
@@ -62,13 +62,13 @@
                     <a class="class" href="#CalibrationExpansion">CalibrationExpansion</a>
                             <ul class="memberlist">
                         <li>
-                                <a class="variable" href="#CalibrationExpansion.calibration_used">calibration_used</a>
-                        </li>
-                        <li>
                                 <a class="variable" href="#CalibrationExpansion.range">range</a>
                         </li>
                         <li>
                                 <a class="variable" href="#CalibrationExpansion.expansions">expansions</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#CalibrationExpansion.calibration_used">calibration_used</a>
                         </li>
                 </ul>
 
@@ -101,10 +101,10 @@
                                 <a class="function" href="#CalibrationSet.to_instructions">to_instructions</a>
                         </li>
                         <li>
-                                <a class="variable" href="#CalibrationSet.measure_calibrations">measure_calibrations</a>
+                                <a class="variable" href="#CalibrationSet.calibrations">calibrations</a>
                         </li>
                         <li>
-                                <a class="variable" href="#CalibrationSet.calibrations">calibrations</a>
+                                <a class="variable" href="#CalibrationSet.measure_calibrations">measure_calibrations</a>
                         </li>
                 </ul>
 
@@ -123,6 +123,33 @@
                                         <ul class="memberlist">
                             </ul>
 
+                        </li>
+                </ul>
+
+            </li>
+            <li>
+                    <a class="class" href="#CalibrationsView">CalibrationsView</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="function" href="#CalibrationsView.is_empty">is_empty</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#CalibrationsView.to_instructions">to_instructions</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#CalibrationsView.expand">expand</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#CalibrationsView.get_match_for_measurement">get_match_for_measurement</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#CalibrationsView.get_match_for_gate">get_match_for_gate</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#CalibrationsView.calibrations">calibrations</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#CalibrationsView.measure_calibrations">measure_calibrations</a>
                         </li>
                 </ul>
 
@@ -149,18 +176,6 @@
                     <a class="class" href="#FrameSet">FrameSet</a>
                             <ul class="memberlist">
                         <li>
-                                <a class="function" href="#FrameSet.get">get</a>
-                        </li>
-                        <li>
-                                <a class="function" href="#FrameSet.get_keys">get_keys</a>
-                        </li>
-                        <li>
-                                <a class="function" href="#FrameSet.get_all_frames">get_all_frames</a>
-                        </li>
-                        <li>
-                                <a class="function" href="#FrameSet.intersection">intersection</a>
-                        </li>
-                        <li>
                                 <a class="function" href="#FrameSet.insert">insert</a>
                         </li>
                         <li>
@@ -171,6 +186,18 @@
                         </li>
                         <li>
                                 <a class="function" href="#FrameSet.to_instructions">to_instructions</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#FrameSet.get">get</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#FrameSet.get_keys">get_keys</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#FrameSet.get_all_frames">get_all_frames</a>
+                        </li>
+                        <li>
+                                <a class="function" href="#FrameSet.intersection">intersection</a>
                         </li>
                 </ul>
 
@@ -329,16 +356,10 @@
                                 <a class="function" href="#Program.to_instructions">to_instructions</a>
                         </li>
                         <li>
+                                <a class="variable" href="#Program.instructions">instructions</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#Program.used_qubits">used_qubits</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Program.declarations">declarations</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Program.pragma_extern_map">pragma_extern_map</a>
-                        </li>
-                        <li>
-                                <a class="variable" href="#Program.frames">frames</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Program.gate_definitions">gate_definitions</a>
@@ -347,19 +368,25 @@
                                 <a class="variable" href="#Program.circuits">circuits</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Program.memory_regions">memory_regions</a>
+                                <a class="variable" href="#Program.calibrations">calibrations</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Program.calibrations">calibrations</a>
+                                <a class="variable" href="#Program.declarations">declarations</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Program.memory_regions">memory_regions</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Program.waveforms">waveforms</a>
                         </li>
                         <li>
-                                <a class="variable" href="#Program.instructions">instructions</a>
+                                <a class="variable" href="#Program.frames">frames</a>
                         </li>
                         <li>
                                 <a class="variable" href="#Program.body_instructions">body_instructions</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#Program.pragma_extern_map">pragma_extern_map</a>
                         </li>
                 </ul>
 
@@ -372,6 +399,12 @@
             </li>
             <li>
                     <a class="class" href="#QubitGraphError">QubitGraphError</a>
+                            <ul class="memberlist">
+                </ul>
+
+            </li>
+            <li>
+                    <a class="class" href="#RemovedFrameAttributes">RemovedFrameAttributes</a>
                             <ul class="memberlist">
                 </ul>
 
@@ -392,10 +425,10 @@
                     <a class="class" href="#ScheduleSecondsItem">ScheduleSecondsItem</a>
                             <ul class="memberlist">
                         <li>
-                                <a class="variable" href="#ScheduleSecondsItem.instruction_index">instruction_index</a>
+                                <a class="variable" href="#ScheduleSecondsItem.time_span">time_span</a>
                         </li>
                         <li>
-                                <a class="variable" href="#ScheduleSecondsItem.time_span">time_span</a>
+                                <a class="variable" href="#ScheduleSecondsItem.instruction_index">instruction_index</a>
                         </li>
                 </ul>
 
@@ -407,10 +440,10 @@
                     <a class="class" href="#TimeSpanSeconds">TimeSpanSeconds</a>
                             <ul class="memberlist">
                         <li>
-                                <a class="variable" href="#TimeSpanSeconds.start">start</a>
+                                <a class="variable" href="#TimeSpanSeconds.end">end</a>
                         </li>
                         <li>
-                                <a class="variable" href="#TimeSpanSeconds.end">end</a>
+                                <a class="variable" href="#TimeSpanSeconds.start">start</a>
                         </li>
                         <li>
                                 <a class="variable" href="#TimeSpanSeconds.duration">duration</a>
@@ -442,30 +475,32 @@
                         <div class="pdoc-code codehilite"><pre><span></span><span id="L-1"><a href="#L-1"><span class="linenos"> 1</span></a><span class="c1"># This file is automatically generated by pyo3_stub_gen</span>
 </span><span id="L-2"><a href="#L-2"><span class="linenos"> 2</span></a><span class="c1"># ruff: noqa: F401</span>
 </span><span id="L-3"><a href="#L-3"><span class="linenos"> 3</span></a>
-</span><span id="L-4"><a href="#L-4"><span class="linenos"> 4</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">quil._quil.program</span><span class="w"> </span><span class="kn">import</span> <span class="n">BasicBlock</span><span class="p">,</span> <span class="n">BasicBlockScheduleError</span><span class="p">,</span> <span class="n">CalibrationExpansion</span><span class="p">,</span> <span class="n">CalibrationSet</span><span class="p">,</span> <span class="n">CalibrationSource</span><span class="p">,</span> <span class="n">ComputedScheduleError</span><span class="p">,</span> <span class="n">ControlFlowGraph</span><span class="p">,</span> <span class="n">FrameSet</span><span class="p">,</span> <span class="n">InstructionIndex</span><span class="p">,</span> <span class="n">InstructionSourceMap</span><span class="p">,</span> <span class="n">InstructionSourceMapEntry</span><span class="p">,</span> <span class="n">InstructionTarget</span><span class="p">,</span> <span class="n">MemoryRegion</span><span class="p">,</span> <span class="n">OwnedDefGateSequenceExpansion</span><span class="p">,</span> <span class="n">Program</span><span class="p">,</span> <span class="n">ProgramError</span><span class="p">,</span> <span class="n">QubitGraphError</span><span class="p">,</span> <span class="n">ScheduleSeconds</span><span class="p">,</span> <span class="n">ScheduleSecondsItem</span><span class="p">,</span> <span class="n">Seconds</span><span class="p">,</span> <span class="n">TimeSpanSeconds</span>
+</span><span id="L-4"><a href="#L-4"><span class="linenos"> 4</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">quil._quil.program</span><span class="w"> </span><span class="kn">import</span> <span class="n">BasicBlock</span><span class="p">,</span> <span class="n">BasicBlockScheduleError</span><span class="p">,</span> <span class="n">CalibrationExpansion</span><span class="p">,</span> <span class="n">CalibrationSet</span><span class="p">,</span> <span class="n">CalibrationSource</span><span class="p">,</span> <span class="n">CalibrationsView</span><span class="p">,</span> <span class="n">ComputedScheduleError</span><span class="p">,</span> <span class="n">ControlFlowGraph</span><span class="p">,</span> <span class="n">FrameSet</span><span class="p">,</span> <span class="n">InstructionIndex</span><span class="p">,</span> <span class="n">InstructionSourceMap</span><span class="p">,</span> <span class="n">InstructionSourceMapEntry</span><span class="p">,</span> <span class="n">InstructionTarget</span><span class="p">,</span> <span class="n">MemoryRegion</span><span class="p">,</span> <span class="n">OwnedDefGateSequenceExpansion</span><span class="p">,</span> <span class="n">Program</span><span class="p">,</span> <span class="n">ProgramError</span><span class="p">,</span> <span class="n">QubitGraphError</span><span class="p">,</span> <span class="n">RemovedFrameAttributes</span><span class="p">,</span> <span class="n">ScheduleSeconds</span><span class="p">,</span> <span class="n">ScheduleSecondsItem</span><span class="p">,</span> <span class="n">Seconds</span><span class="p">,</span> <span class="n">TimeSpanSeconds</span>
 </span><span id="L-5"><a href="#L-5"><span class="linenos"> 5</span></a><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
 </span><span id="L-6"><a href="#L-6"><span class="linenos"> 6</span></a>    <span class="s2">&quot;BasicBlock&quot;</span><span class="p">,</span>
 </span><span id="L-7"><a href="#L-7"><span class="linenos"> 7</span></a>    <span class="s2">&quot;BasicBlockScheduleError&quot;</span><span class="p">,</span>
 </span><span id="L-8"><a href="#L-8"><span class="linenos"> 8</span></a>    <span class="s2">&quot;CalibrationExpansion&quot;</span><span class="p">,</span>
 </span><span id="L-9"><a href="#L-9"><span class="linenos"> 9</span></a>    <span class="s2">&quot;CalibrationSet&quot;</span><span class="p">,</span>
 </span><span id="L-10"><a href="#L-10"><span class="linenos">10</span></a>    <span class="s2">&quot;CalibrationSource&quot;</span><span class="p">,</span>
-</span><span id="L-11"><a href="#L-11"><span class="linenos">11</span></a>    <span class="s2">&quot;ComputedScheduleError&quot;</span><span class="p">,</span>
-</span><span id="L-12"><a href="#L-12"><span class="linenos">12</span></a>    <span class="s2">&quot;ControlFlowGraph&quot;</span><span class="p">,</span>
-</span><span id="L-13"><a href="#L-13"><span class="linenos">13</span></a>    <span class="s2">&quot;FrameSet&quot;</span><span class="p">,</span>
-</span><span id="L-14"><a href="#L-14"><span class="linenos">14</span></a>    <span class="s2">&quot;InstructionIndex&quot;</span><span class="p">,</span>
-</span><span id="L-15"><a href="#L-15"><span class="linenos">15</span></a>    <span class="s2">&quot;InstructionSourceMap&quot;</span><span class="p">,</span>
-</span><span id="L-16"><a href="#L-16"><span class="linenos">16</span></a>    <span class="s2">&quot;InstructionSourceMapEntry&quot;</span><span class="p">,</span>
-</span><span id="L-17"><a href="#L-17"><span class="linenos">17</span></a>    <span class="s2">&quot;InstructionTarget&quot;</span><span class="p">,</span>
-</span><span id="L-18"><a href="#L-18"><span class="linenos">18</span></a>    <span class="s2">&quot;MemoryRegion&quot;</span><span class="p">,</span>
-</span><span id="L-19"><a href="#L-19"><span class="linenos">19</span></a>    <span class="s2">&quot;OwnedDefGateSequenceExpansion&quot;</span><span class="p">,</span>
-</span><span id="L-20"><a href="#L-20"><span class="linenos">20</span></a>    <span class="s2">&quot;Program&quot;</span><span class="p">,</span>
-</span><span id="L-21"><a href="#L-21"><span class="linenos">21</span></a>    <span class="s2">&quot;ProgramError&quot;</span><span class="p">,</span>
-</span><span id="L-22"><a href="#L-22"><span class="linenos">22</span></a>    <span class="s2">&quot;QubitGraphError&quot;</span><span class="p">,</span>
-</span><span id="L-23"><a href="#L-23"><span class="linenos">23</span></a>    <span class="s2">&quot;ScheduleSeconds&quot;</span><span class="p">,</span>
-</span><span id="L-24"><a href="#L-24"><span class="linenos">24</span></a>    <span class="s2">&quot;ScheduleSecondsItem&quot;</span><span class="p">,</span>
-</span><span id="L-25"><a href="#L-25"><span class="linenos">25</span></a>    <span class="s2">&quot;Seconds&quot;</span><span class="p">,</span>
-</span><span id="L-26"><a href="#L-26"><span class="linenos">26</span></a>    <span class="s2">&quot;TimeSpanSeconds&quot;</span><span class="p">,</span>
-</span><span id="L-27"><a href="#L-27"><span class="linenos">27</span></a><span class="p">]</span>
+</span><span id="L-11"><a href="#L-11"><span class="linenos">11</span></a>    <span class="s2">&quot;CalibrationsView&quot;</span><span class="p">,</span>
+</span><span id="L-12"><a href="#L-12"><span class="linenos">12</span></a>    <span class="s2">&quot;ComputedScheduleError&quot;</span><span class="p">,</span>
+</span><span id="L-13"><a href="#L-13"><span class="linenos">13</span></a>    <span class="s2">&quot;ControlFlowGraph&quot;</span><span class="p">,</span>
+</span><span id="L-14"><a href="#L-14"><span class="linenos">14</span></a>    <span class="s2">&quot;FrameSet&quot;</span><span class="p">,</span>
+</span><span id="L-15"><a href="#L-15"><span class="linenos">15</span></a>    <span class="s2">&quot;InstructionIndex&quot;</span><span class="p">,</span>
+</span><span id="L-16"><a href="#L-16"><span class="linenos">16</span></a>    <span class="s2">&quot;InstructionSourceMap&quot;</span><span class="p">,</span>
+</span><span id="L-17"><a href="#L-17"><span class="linenos">17</span></a>    <span class="s2">&quot;InstructionSourceMapEntry&quot;</span><span class="p">,</span>
+</span><span id="L-18"><a href="#L-18"><span class="linenos">18</span></a>    <span class="s2">&quot;InstructionTarget&quot;</span><span class="p">,</span>
+</span><span id="L-19"><a href="#L-19"><span class="linenos">19</span></a>    <span class="s2">&quot;MemoryRegion&quot;</span><span class="p">,</span>
+</span><span id="L-20"><a href="#L-20"><span class="linenos">20</span></a>    <span class="s2">&quot;OwnedDefGateSequenceExpansion&quot;</span><span class="p">,</span>
+</span><span id="L-21"><a href="#L-21"><span class="linenos">21</span></a>    <span class="s2">&quot;Program&quot;</span><span class="p">,</span>
+</span><span id="L-22"><a href="#L-22"><span class="linenos">22</span></a>    <span class="s2">&quot;ProgramError&quot;</span><span class="p">,</span>
+</span><span id="L-23"><a href="#L-23"><span class="linenos">23</span></a>    <span class="s2">&quot;QubitGraphError&quot;</span><span class="p">,</span>
+</span><span id="L-24"><a href="#L-24"><span class="linenos">24</span></a>    <span class="s2">&quot;RemovedFrameAttributes&quot;</span><span class="p">,</span>
+</span><span id="L-25"><a href="#L-25"><span class="linenos">25</span></a>    <span class="s2">&quot;ScheduleSeconds&quot;</span><span class="p">,</span>
+</span><span id="L-26"><a href="#L-26"><span class="linenos">26</span></a>    <span class="s2">&quot;ScheduleSecondsItem&quot;</span><span class="p">,</span>
+</span><span id="L-27"><a href="#L-27"><span class="linenos">27</span></a>    <span class="s2">&quot;Seconds&quot;</span><span class="p">,</span>
+</span><span id="L-28"><a href="#L-28"><span class="linenos">28</span></a>    <span class="s2">&quot;TimeSpanSeconds&quot;</span><span class="p">,</span>
+</span><span id="L-29"><a href="#L-29"><span class="linenos">29</span></a><span class="p">]</span>
 </span></pre></div>
 
 
@@ -523,6 +558,17 @@ for it to be counted in the depth.</li>
 
 
                             </div>
+                            <div id="BasicBlock.instructions" class="classattr">
+                                <div class="attr variable">
+            <span class="name">instructions</span>
+
+        
+    </div>
+    <a class="headerlink" href="#BasicBlock.instructions"></a>
+    
+    
+
+                            </div>
                             <div id="BasicBlock.terminator" class="classattr">
                                 <div class="attr variable">
             <span class="name">terminator</span>
@@ -536,17 +582,6 @@ for it to be counted in the depth.</li>
 <p>If this is <code>None</code>, the implicit behavior is to "continue" to the subsequent block.</p>
 </div>
 
-
-                            </div>
-                            <div id="BasicBlock.instructions" class="classattr">
-                                <div class="attr variable">
-            <span class="name">instructions</span>
-
-        
-    </div>
-    <a class="headerlink" href="#BasicBlock.instructions"></a>
-    
-    
 
                             </div>
                             <div id="BasicBlock.label" class="classattr">
@@ -607,19 +642,6 @@ for it to be counted in the depth.</li>
 </div>
 
 
-                            <div id="CalibrationExpansion.calibration_used" class="classattr">
-                                <div class="attr variable">
-            <span class="name">calibration_used</span>
-
-        
-    </div>
-    <a class="headerlink" href="#CalibrationExpansion.calibration_used"></a>
-    
-            <div class="docstring"><p>The calibration used to expand the instruction.</p>
-</div>
-
-
-                            </div>
                             <div id="CalibrationExpansion.range" class="classattr">
                                 <div class="attr variable">
             <span class="name">range</span>
@@ -643,6 +665,19 @@ which were generated by this expansion.</p>
     <a class="headerlink" href="#CalibrationExpansion.expansions"></a>
     
             <div class="docstring"><p>The source map describing the nested expansions made.</p>
+</div>
+
+
+                            </div>
+                            <div id="CalibrationExpansion.calibration_used" class="classattr">
+                                <div class="attr variable">
+            <span class="name">calibration_used</span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationExpansion.calibration_used"></a>
+    
+            <div class="docstring"><p>The calibration used to expand the instruction.</p>
 </div>
 
 
@@ -747,7 +782,7 @@ qubit (if any), or otherwise the last-specified one that specified no qubit.</p>
     </div>
     <a class="headerlink" href="#CalibrationSet.is_empty"></a>
     
-            <div class="docstring"><p>Return true if this contains no data.</p>
+            <div class="docstring"><p>Return true if this contains no calibrations of any kind.</p>
 </div>
 
 
@@ -821,19 +856,6 @@ overwritten by the ones in the given set.</p>
 
 
                             </div>
-                            <div id="CalibrationSet.measure_calibrations" class="classattr">
-                                <div class="attr variable">
-            <span class="name">measure_calibrations</span>
-
-        
-    </div>
-    <a class="headerlink" href="#CalibrationSet.measure_calibrations"></a>
-    
-            <div class="docstring"><p>Return a list of all [<code>MeasureCalibrationDefinition</code>]s in the set.</p>
-</div>
-
-
-                            </div>
                             <div id="CalibrationSet.calibrations" class="classattr">
                                 <div class="attr variable">
             <span class="name">calibrations</span>
@@ -843,6 +865,19 @@ overwritten by the ones in the given set.</p>
     <a class="headerlink" href="#CalibrationSet.calibrations"></a>
     
             <div class="docstring"><p>Return a list of all [<code>CalibrationDefinition</code>]s in the set.</p>
+</div>
+
+
+                            </div>
+                            <div id="CalibrationSet.measure_calibrations" class="classattr">
+                                <div class="attr variable">
+            <span class="name">measure_calibrations</span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationSet.measure_calibrations"></a>
+    
+            <div class="docstring"><p>Return a list of all [<code>MeasureCalibrationDefinition</code>]s in the set.</p>
 </div>
 
 
@@ -912,6 +947,156 @@ overwritten by the ones in the given set.</p>
 
             </div>
                                 </dl>
+                            </div>
+                </section>
+                <section id="CalibrationsView">
+                    <div class="attr class">
+            
+    <span class="def">class</span>
+    <span class="name">CalibrationsView</span>:
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationsView"></a>
+    
+            <div class="docstring"><p>A live, read-only view of a [<code><a href="#Program">Program</a></code>]'s calibrations.</p>
+
+<p>It offers the read-only parts of <code><a href="#CalibrationSet">CalibrationSet</a></code>'s interface,
+always reflecting the current state of the program.
+Methods that would change the calibrations are deliberately absent.</p>
+
+<h1 id="why-this-holds-a-pyprogram">Why this holds a <code>Py&lt;Program&gt;</code></h1>
+
+<p>The other views (<code>SequenceOf</code>, <code>MappingOf</code>, <code>SetOf</code>) each wrap a _single_ collection
+behind a Python <code>collections.abc</code> interface, and are built from closures over the program.
+Calibrations don't fit that mold:
+there are two ordered collections (regular and measure calibrations)
+plus operations that need both (<code><a href="#CalibrationsView.expand">expand</a></code>, <code>get_match_for_*</code>, <code><a href="#CalibrationsView.to_instructions">to_instructions</a></code>).
+Neither can be a <code>Mapping</code>, because <code>CalibrationIdentifier</code> is mutable and unhashable,
+so the view is a bespoke class that keeps the program and delegates to <code>Calibrations</code>.</p>
+
+<h1 id="limitations">Limitations</h1>
+
+<p>Python users might reasonably expect <code>program.calibrations</code> to be a <code><a href="#CalibrationSet">CalibrationSet</a></code>.
+This view is not:
+<code>isinstance(..., CalibrationSet)</code> is false, it isn't equal to a <code><a href="#CalibrationSet">CalibrationSet</a></code>,
+it isn't itself a <code>Sequence</code> (only <code><a href="#CalibrationsView.calibrations">calibrations</a></code> and <code><a href="#CalibrationsView.measure_calibrations">measure_calibrations</a></code> are),
+and it has no <code>insert_*</code> or <code>extend</code> methods
+(calling them raises an <code>AttributeError</code>, rather than silently editing a copy).
+Operations that need the program raise if it is mutably borrowed at the time.</p>
+
+<h1 id="mitigations">Mitigations</h1>
+
+<p>Assigning a <code><a href="#CalibrationSet">CalibrationSet</a></code> _or_ a <code><a href="#CalibrationsView">CalibrationsView</a></code> to <code>program.calibrations</code> is supported,
+so <code>program.calibrations = program.calibrations</code> and copying between programs work.
+The <code><a href="#CalibrationsView.calibrations">calibrations</a></code> and <code><a href="#CalibrationsView.measure_calibrations">measure_calibrations</a></code> properties are live sequences,
+and <code>program.add_instruction</code> adds new calibrations.</p>
+</div>
+
+
+                            <div id="CalibrationsView.is_empty" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">is_empty</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationsView.is_empty"></a>
+    
+            <div class="docstring"><p>Return true if this contains no calibrations of any kind.</p>
+</div>
+
+
+                            </div>
+                            <div id="CalibrationsView.to_instructions" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">to_instructions</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationsView.to_instructions"></a>
+    
+            <div class="docstring"><p>Return the Quil instructions which describe the contained calibrations.</p>
+</div>
+
+
+                            </div>
+                            <div id="CalibrationsView.expand" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">expand</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span>, </span><span class="param"><span class="n">instruction</span>, </span><span class="param"><span class="n">previous_calibrations</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationsView.expand"></a>
+    
+            <div class="docstring"><p>Given an instruction, return the instructions to which it is expanded if there is a match.
+Recursively calibrate instructions, returning an error if a calibration directly or indirectly
+expands into itself.</p>
+</div>
+
+
+                            </div>
+                            <div id="CalibrationsView.get_match_for_measurement" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">get_match_for_measurement</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span>, </span><span class="param"><span class="n">measurement</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationsView.get_match_for_measurement"></a>
+    
+            <div class="docstring"><p>Returns the last-specified <code>MeasureCalibrationDefinition</code> that matches the target
+qubit (if any), or otherwise the last-specified one that specified no qubit.</p>
+</div>
+
+
+                            </div>
+                            <div id="CalibrationsView.get_match_for_gate" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">get_match_for_gate</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span>, </span><span class="param"><span class="n">gate</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationsView.get_match_for_gate"></a>
+    
+            <div class="docstring"><p>Return the final calibration which matches the gate per the <code>QuilT</code> specification.</p>
+</div>
+
+
+                            </div>
+                            <div id="CalibrationsView.calibrations" class="classattr">
+                                <div class="attr variable">
+            <span class="name">calibrations</span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationsView.calibrations"></a>
+    
+            <div class="docstring"><p>Return a live, read-only sequence of all <code>CalibrationDefinition</code>s.</p>
+</div>
+
+
+                            </div>
+                            <div id="CalibrationsView.measure_calibrations" class="classattr">
+                                <div class="attr variable">
+            <span class="name">measure_calibrations</span>
+
+        
+    </div>
+    <a class="headerlink" href="#CalibrationsView.measure_calibrations"></a>
+    
+            <div class="docstring"><p>Return a live, read-only sequence of all <code>MeasureCalibrationDefinition</code>s.</p>
+</div>
+
+
                             </div>
                 </section>
                 <section id="ComputedScheduleError">
@@ -1003,69 +1188,14 @@ This may be a sequence of basic blocks with fixed <code>JUMP</code>s or without 
     <a class="headerlink" href="#FrameSet"></a>
     
             <div class="docstring"><p>A collection of Quil frames (<code>DEFFRAME</code> instructions) with utility methods.</p>
+
+<p>Frames are kept in the order they were first inserted, so that iterating over them
+(and therefore producing Quil from them) is deterministic and reflects the order in which
+they were defined. Inserting a frame that already exists replaces its attributes
+but keeps its original position.</p>
 </div>
 
 
-                            <div id="FrameSet.get" class="classattr">
-                                <div class="attr function">
-            
-        <span class="def">def</span>
-        <span class="name">get</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span>, </span><span class="param"><span class="n">identifier</span></span><span class="return-annotation">):</span></span>
-
-        
-    </div>
-    <a class="headerlink" href="#FrameSet.get"></a>
-    
-            <div class="docstring"><p>Retrieve the <code>FrameAttributes</code> of a <code>Frame</code> by its <code>FrameIdentifier</code>.</p>
-</div>
-
-
-                            </div>
-                            <div id="FrameSet.get_keys" class="classattr">
-                                <div class="attr function">
-            
-        <span class="def">def</span>
-        <span class="name">get_keys</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span></span><span class="return-annotation">):</span></span>
-
-        
-    </div>
-    <a class="headerlink" href="#FrameSet.get_keys"></a>
-    
-            <div class="docstring"><p>Return a list of all <code>FrameIdentifier</code>s described by this <code><a href="#FrameSet">FrameSet</a></code>.</p>
-</div>
-
-
-                            </div>
-                            <div id="FrameSet.get_all_frames" class="classattr">
-                                <div class="attr function">
-            
-        <span class="def">def</span>
-        <span class="name">get_all_frames</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span></span><span class="return-annotation">):</span></span>
-
-        
-    </div>
-    <a class="headerlink" href="#FrameSet.get_all_frames"></a>
-    
-            <div class="docstring"><p>The type of the None singleton.</p>
-</div>
-
-
-                            </div>
-                            <div id="FrameSet.intersection" class="classattr">
-                                <div class="attr function">
-            
-        <span class="def">def</span>
-        <span class="name">intersection</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span>, </span><span class="param"><span class="n">identifiers</span></span><span class="return-annotation">):</span></span>
-
-        
-    </div>
-    <a class="headerlink" href="#FrameSet.intersection"></a>
-    
-            <div class="docstring"><p>Return a new <code><a href="#FrameSet">FrameSet</a></code> which describes only the given <code>FrameIdentifier</code>s.</p>
-</div>
-
-
-                            </div>
                             <div id="FrameSet.insert" class="classattr">
                                 <div class="attr function">
             
@@ -1122,6 +1252,66 @@ This may be a sequence of basic blocks with fixed <code>JUMP</code>s or without 
     <a class="headerlink" href="#FrameSet.to_instructions"></a>
     
             <div class="docstring"><p>Return the Quil instructions which describe the contained frames.</p>
+</div>
+
+
+                            </div>
+                            <div id="FrameSet.get" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">get</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span>, </span><span class="param"><span class="n">identifier</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#FrameSet.get"></a>
+    
+            <div class="docstring"><p>Retrieve the <code>FrameAttributes</code> of a <code>Frame</code> by its <code>FrameIdentifier</code>.</p>
+</div>
+
+
+                            </div>
+                            <div id="FrameSet.get_keys" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">get_keys</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#FrameSet.get_keys"></a>
+    
+            <div class="docstring"><p>Return a list of all <code>FrameIdentifier</code>s described by this <code><a href="#FrameSet">FrameSet</a></code>.</p>
+</div>
+
+
+                            </div>
+                            <div id="FrameSet.get_all_frames" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">get_all_frames</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#FrameSet.get_all_frames"></a>
+    
+            <div class="docstring"><p>Return all frames and their attributes, in the order they were defined.</p>
+</div>
+
+
+                            </div>
+                            <div id="FrameSet.intersection" class="classattr">
+                                <div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">intersection</span><span class="signature pdoc-code condensed">(<span class="param"><span class="bp">self</span>, </span><span class="param"><span class="o">/</span>, </span><span class="param"><span class="n">identifiers</span></span><span class="return-annotation">):</span></span>
+
+        
+    </div>
+    <a class="headerlink" href="#FrameSet.intersection"></a>
+    
+            <div class="docstring"><p>Return a new <code><a href="#FrameSet">FrameSet</a></code> which describes only the given <code>FrameIdentifier</code>s.</p>
 </div>
 
 
@@ -1513,6 +1703,31 @@ The values returned by these properties are <code>collections.abc.Sequence</code
 and so acts much the same as would a <code>list</code>, supportting <code>len</code>, <code>iter</code>, and (sub)slicing.
 These views are live: they reflect later changes to the <code><a href="#Program">Program</a></code>'s instructions,
 so you should wrap them in <code>list()</code> if you want a snapshot of the instructions at that time.</p>
+
+<p>Similarly, the properties for the program's definitions
+(<code><a href="#Program.declarations">declarations</a></code>, <code><a href="#Program.memory_regions">memory_regions</a></code>, <code><a href="#Program.waveforms">waveforms</a></code>, <code><a href="#Program.gate_definitions">gate_definitions</a></code>, and <code><a href="#Program.circuits">circuits</a></code>)
+return live <code>collections.abc.MutableMapping</code>s that behave much like a <code>dict</code>,
+so you should wrap them in <code>dict()</code> if you want a snapshot.
+Each value must be stored under its own name:
+for instance, <code>program.gate_definitions["FOO"] = definition</code>
+raises a <code>ValueError</code> unless <code>definition.name == "FOO"</code>.
+If you modify a mapping while iterating over it, which entries are visited is unspecified.</p>
+
+<p>The <code><a href="#Program.frames">frames</a></code> and <code><a href="#Program.pragma_extern_map">pragma_extern_map</a></code> properties are also live <code>MutableMapping</code>s,
+keyed by <code>FrameIdentifier</code> and by the extern's name, respectively.
+The value for each frame is a live, <strong>read-only</strong> mapping of its attributes:
+to change a frame's attributes, assign a whole new mapping to the frame's key.
+A <code>PRAGMA EXTERN</code> must be stored under the name it declares, and nothing else can be stored.
+<code><a href="#Program.calibrations">calibrations</a></code> is a live, read-only view
+that offers the read-only methods of <code><a href="#CalibrationSet">CalibrationSet</a></code>
+(including live, read-only sequences of its <code><a href="#Program.calibrations">calibrations</a></code> and <code>measure_calibrations</code>).
+<code><a href="#Program.used_qubits">used_qubits</a></code> is a live, read-only <code>collections.abc.Set</code>;
+use <code>set(program.used_qubits)</code> for a snapshot.</p>
+
+<p>Like <code>dict</code>, these mappings remember the order in which keys were first added,
+and that is the order in which they appear in the program's Quil output.
+Deleting a key preserves the order of the remaining keys,
+which can cost time proportional to the number of entries in the mapping.</p>
 
 <h3 id="read-only-views-copies-and-mutability">Read-Only Views, Copies, and Mutability</h3>
 
@@ -2113,6 +2328,53 @@ and <a href="Self::default_qubit_resolver"><code>default_qubit_resolver</code></
     <a class="headerlink" href="#Program.to_instructions"></a>
     
             <div class="docstring"><p>Return a copy of all of the instructions which constitute this [<code><a href="#Program">Program</a></code>].</p>
+
+<p>The instructions are in the canonical order described by [<code>Program::into_instructions</code>],
+which is also the order in which [<code>Quil::to_quil</code>] writes them.</p>
+</div>
+
+
+                            </div>
+                            <div id="Program.instructions" class="classattr">
+                                <div class="attr variable">
+            <span class="name">instructions</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Program.instructions"></a>
+    
+            <div class="docstring"><p>Return a live, mutable view over the program's instructions.</p>
+
+<p>The return value is a <code>collections.abc.MutableSequence</code> over the instructions
+that reflects later changes to the program.
+See the documentation on the <code><a href="#Program">Program</a></code> class for important caveats about such view.</p>
+
+<p>The view reflects only the program's body instructions,
+that is, instructions _other than_ definitions, memory declarations, and <code>PRAGMA EXTERN</code>s.</p>
+
+<p>You can use this view to mutate the program's instructions,
+by appending/extending it, inserting/deleting from it, or assigning to a slice of it;
+however, you only do so with body instructions, as described above.
+Attempting to add other instructions will raise a <code><a href="../quil.html#ValueError">quil.ValueError</a></code>;
+use <code><a href="#Program.add_instruction">add_instruction</a></code>/<code><a href="#Program.add_instructions">add_instructions</a></code> instead.</p>
+
+<h1 id="examples">Examples</h1>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.program</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span> <span class="o">=</span> <span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;X 0&quot;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">instructions</span> <span class="o">=</span> <span class="n">program</span><span class="o">.</span><span class="n">instructions</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">add_instructions</span><span class="p">(</span><span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;Y 0&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to_instructions</span><span class="p">())</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">instructions</span><span class="p">)</span>
+<span class="mi">2</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="k">del</span> <span class="n">instructions</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">to_quil</span><span class="p">()</span>
+<span class="s1">&#39;Y 0</span><span class="se">\n</span><span class="s1">&#39;</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">instructions</span><span class="p">[:]</span> <span class="o">=</span> <span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;Z 1&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to_instructions</span><span class="p">()</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">to_quil</span><span class="p">()</span>
+<span class="s1">&#39;Z 1</span><span class="se">\n</span><span class="s1">&#39;</span>
+</code></pre>
+</div>
 </div>
 
 
@@ -2125,42 +2387,27 @@ and <a href="Self::default_qubit_resolver"><code>default_qubit_resolver</code></
     </div>
     <a class="headerlink" href="#Program.used_qubits"></a>
     
-    
+            <div class="docstring"><p>The qubits used by the program's body instructions, as a live, read-only set.</p>
 
-                            </div>
-                            <div id="Program.declarations" class="classattr">
-                                <div class="attr variable">
-            <span class="name">declarations</span>
+<p>Qubits in definitions (frames, waveforms, calibrations, ...) are not included.
+See the documentation on the <code><a href="#Program">Program</a></code> class for important caveats about such views.</p>
 
-        
-    </div>
-    <a class="headerlink" href="#Program.declarations"></a>
-    
-            <div class="docstring"><p>Return a mapping of <code>memory_region</code> names to <code>Declaration</code>s.</p>
+<h1 id="examples">Examples</h1>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="instructions.html">quil.instructions</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Qubit</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.program</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span> <span class="o">=</span> <span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;X 0&quot;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">used</span> <span class="o">=</span> <span class="n">program</span><span class="o">.</span><span class="n">used_qubits</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">used</span> <span class="o">==</span> <span class="p">{</span><span class="n">Qubit</span><span class="p">(</span><span class="mi">0</span><span class="p">)}</span>
+<span class="kc">True</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">add_instructions</span><span class="p">(</span><span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;CNOT 0 1&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to_instructions</span><span class="p">())</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">used</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">repr</span><span class="p">)</span> <span class="o">==</span> <span class="p">[</span><span class="n">Qubit</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">Qubit</span><span class="p">(</span><span class="mi">1</span><span class="p">)]</span>
+<span class="kc">True</span>
+</code></pre>
+</div>
 </div>
 
-
-                            </div>
-                            <div id="Program.pragma_extern_map" class="classattr">
-                                <div class="attr variable">
-            <span class="name">pragma_extern_map</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Program.pragma_extern_map"></a>
-    
-    
-
-                            </div>
-                            <div id="Program.frames" class="classattr">
-                                <div class="attr variable">
-            <span class="name">frames</span>
-
-        
-    </div>
-    <a class="headerlink" href="#Program.frames"></a>
-    
-    
 
                             </div>
                             <div id="Program.gate_definitions" class="classattr">
@@ -2171,7 +2418,28 @@ and <a href="Self::default_qubit_resolver"><code>default_qubit_resolver</code></
     </div>
     <a class="headerlink" href="#Program.gate_definitions"></a>
     
-    
+            <div class="docstring"><p>Returns a live, mutable view of the program's gate definitions, keyed by name.</p>
+
+<p>See the documentation on the <code><a href="#Program">Program</a></code> class for important caveats about such views.</p>
+
+<p>A <code>GateDefinition</code> can only be stored under its own <code>name</code>;
+attempting to store it under another key raises a <code><a href="../quil.html#ValueError">quil.ValueError</a></code>.</p>
+
+<h1 id="examples">Examples</h1>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.program</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span> <span class="o">=</span> <span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;DEFGATE FOO:</span><span class="se">\n</span><span class="s2">    1, 0</span><span class="se">\n</span><span class="s2">    0, 1&quot;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">list</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">gate_definitions</span><span class="p">)</span>
+<span class="p">[</span><span class="s1">&#39;FOO&#39;</span><span class="p">]</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">gate_definitions</span><span class="p">[</span><span class="s2">&quot;BAR&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">program</span><span class="o">.</span><span class="n">gate_definitions</span><span class="p">[</span><span class="s2">&quot;FOO&quot;</span><span class="p">]</span>  <span class="c1"># doctest: +ELLIPSIS</span>
+<span class="n">Traceback</span> <span class="p">(</span><span class="n">most</span> <span class="n">recent</span> <span class="n">call</span> <span class="n">last</span><span class="p">):</span>
+    <span class="o">...</span>
+<span class="n"><a href="../quil.html#ValueError">quil._quil.ValueError</a></span><span class="p">:</span> <span class="o">...</span>
+</code></pre>
+</div>
+</div>
+
 
                             </div>
                             <div id="Program.circuits" class="classattr">
@@ -2182,18 +2450,27 @@ and <a href="Self::default_qubit_resolver"><code>default_qubit_resolver</code></
     </div>
     <a class="headerlink" href="#Program.circuits"></a>
     
-    
+            <div class="docstring"><p>Return a live, mutable view of the program's circuit definitions, keyed by name.</p>
 
-                            </div>
-                            <div id="Program.memory_regions" class="classattr">
-                                <div class="attr variable">
-            <span class="name">memory_regions</span>
+<p>See the documentation on the <code><a href="#Program">Program</a></code> class for important caveats about such views.</p>
 
-        
-    </div>
-    <a class="headerlink" href="#Program.memory_regions"></a>
-    
-    
+<p>A <code>CircuitDefinition</code> can only be stored under its own <code>name</code>;
+attempting to store it under another key raises a <code><a href="../quil.html#ValueError">quil.ValueError</a></code>.</p>
+
+<h1 id="examples">Examples</h1>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.program</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span> <span class="o">=</span> <span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;DEFCIRCUIT C:</span><span class="se">\n</span><span class="s2">    X 0&quot;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">list</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">circuits</span><span class="p">)</span>
+<span class="p">[</span><span class="s1">&#39;C&#39;</span><span class="p">]</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="k">del</span> <span class="n">program</span><span class="o">.</span><span class="n">circuits</span><span class="p">[</span><span class="s2">&quot;C&quot;</span><span class="p">]</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">circuits</span><span class="p">)</span>
+<span class="mi">0</span>
+</code></pre>
+</div>
+</div>
+
 
                             </div>
                             <div id="Program.calibrations" class="classattr">
@@ -2204,7 +2481,87 @@ and <a href="Self::default_qubit_resolver"><code>default_qubit_resolver</code></
     </div>
     <a class="headerlink" href="#Program.calibrations"></a>
     
+            <div class="docstring"><p>Return a live, <strong>read-only</strong> view of the program's calibrations.</p>
+
+<p>The view reflects later changes to the program, but cannot itself be used to change them.
+To change calibrations, add or replace <code>DEFCAL</code> instructions
+(for example, with <code><a href="#Program.add_instruction">add_instruction</a></code>) or assign a <code><a href="#CalibrationSet">CalibrationSet</a></code>.
+See the documentation on the <code><a href="#Program">Program</a></code> class for important caveats about such views.</p>
+
+<h1 id="examples">Examples</h1>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.program</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span> <span class="o">=</span> <span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;DEFCAL X 0:</span><span class="se">\n</span><span class="s2">    NOP&quot;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">calibrations</span> <span class="o">=</span> <span class="n">program</span><span class="o">.</span><span class="n">calibrations</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">calibrations</span><span class="p">)</span>
+<span class="mi">1</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">add_instructions</span><span class="p">(</span><span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;DEFCAL Y 0:</span><span class="se">\n</span><span class="s2">    NOP&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to_instructions</span><span class="p">())</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="p">[</span><span class="n">calibration</span><span class="o">.</span><span class="n">identifier</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">calibration</span> <span class="ow">in</span> <span class="n">calibrations</span><span class="o">.</span><span class="n">calibrations</span><span class="p">]</span>
+<span class="p">[</span><span class="s1">&#39;X&#39;</span><span class="p">,</span> <span class="s1">&#39;Y&#39;</span><span class="p">]</span>
+</code></pre>
+</div>
+</div>
+
+
+                            </div>
+                            <div id="Program.declarations" class="classattr">
+                                <div class="attr variable">
+            <span class="name">declarations</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Program.declarations"></a>
     
+            <div class="docstring"><p>Return a live, mutable view of the program's memory declarations, keyed by name.</p>
+
+<p>This is a view over the same data as <code><a href="#Program.memory_regions">memory_regions</a></code>,
+but the returned values are <code>Declaration</code>s rather than <code><a href="#MemoryRegion">MemoryRegion</a></code>s.
+See the documentation on the <code><a href="#Program">Program</a></code> class for important caveats about such views.</p>
+
+<h1 id="examples">Examples</h1>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="instructions.html">quil.instructions</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Declaration</span><span class="p">,</span> <span class="n">ScalarType</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.program</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span> <span class="o">=</span> <span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;DECLARE ro BIT[2]&quot;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">declarations</span><span class="p">[</span><span class="s2">&quot;ro&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">size</span><span class="o">.</span><span class="n">length</span>
+<span class="mi">2</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">declarations</span><span class="p">[</span><span class="s2">&quot;theta&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Declaration</span><span class="p">(</span><span class="s2">&quot;theta&quot;</span><span class="p">,</span> <span class="n">ScalarType</span><span class="o">.</span><span class="n">REAL</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">list</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">declarations</span><span class="p">)</span>
+<span class="p">[</span><span class="s1">&#39;ro&#39;</span><span class="p">,</span> <span class="s1">&#39;theta&#39;</span><span class="p">]</span>
+</code></pre>
+</div>
+</div>
+
+
+                            </div>
+                            <div id="Program.memory_regions" class="classattr">
+                                <div class="attr variable">
+            <span class="name">memory_regions</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Program.memory_regions"></a>
+    
+            <div class="docstring"><p>Return a live, mutable view of the program's memory regions, keyed by name.</p>
+
+<p>See the documentation on the <code><a href="#Program">Program</a></code> class for important caveats about such views.</p>
+
+<h1 id="examples">Examples</h1>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.program</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span> <span class="o">=</span> <span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;DECLARE ro BIT[2]&quot;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">list</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">memory_regions</span><span class="p">)</span>
+<span class="p">[</span><span class="s1">&#39;ro&#39;</span><span class="p">]</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="k">del</span> <span class="n">program</span><span class="o">.</span><span class="n">memory_regions</span><span class="p">[</span><span class="s2">&quot;ro&quot;</span><span class="p">]</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">memory_regions</span><span class="p">)</span>
+<span class="mi">0</span>
+</code></pre>
+</div>
+</div>
+
 
                             </div>
                             <div id="Program.waveforms" class="classattr">
@@ -2215,31 +2572,63 @@ and <a href="Self::default_qubit_resolver"><code>default_qubit_resolver</code></
     </div>
     <a class="headerlink" href="#Program.waveforms"></a>
     
-    
+            <div class="docstring"><p>Return a live, mutable view of the program's waveform definitions, keyed by name.</p>
+
+<p>See the documentation on the <code><a href="#Program">Program</a></code> class for important caveats about such views.</p>
+
+<h1 id="examples">Examples</h1>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.program</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span> <span class="o">=</span> <span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s2">&quot;DEFWAVEFORM wf:</span><span class="se">\n</span><span class="s2">    1, 2&quot;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">list</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">waveforms</span><span class="p">)</span>
+<span class="p">[</span><span class="s1">&#39;wf&#39;</span><span class="p">]</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">waveform</span> <span class="o">=</span> <span class="n">program</span><span class="o">.</span><span class="n">waveforms</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;wf&quot;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">waveforms</span><span class="p">)</span>
+<span class="mi">0</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">waveforms</span><span class="p">[</span><span class="s2">&quot;wf&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">waveform</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">list</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">waveforms</span><span class="p">)</span>
+<span class="p">[</span><span class="s1">&#39;wf&#39;</span><span class="p">]</span>
+</code></pre>
+</div>
+</div>
+
 
                             </div>
-                            <div id="Program.instructions" class="classattr">
+                            <div id="Program.frames" class="classattr">
                                 <div class="attr variable">
-            <span class="name">instructions</span>
+            <span class="name">frames</span>
 
         
     </div>
-    <a class="headerlink" href="#Program.instructions"></a>
+    <a class="headerlink" href="#Program.frames"></a>
     
-            <div class="docstring"><p>Returns a live, mutable view over the program's instructions.</p>
+            <div class="docstring"><p>Return a live, mutable view of the program's frame definitions, keyed by <code>FrameIdentifier</code>.</p>
 
-<p>The return value is a <code>collections.abc.MutableSequence</code> over the instructions
-that reflects later changes to the program.
-See the documentation on the <code><a href="#Program">Program</a></code> class for important caveats about such view.</p>
+<p>Each value is itself a live, <strong>read-only</strong> mapping of the frame's attributes.
+To change a frame's attributes, assign a whole new mapping to the frame's key.
+See the documentation on the <code><a href="#Program">Program</a></code> class for important caveats about such views.</p>
 
-<p>The view reflects only the program's body instructions,
-that is, instructions _other than_ definitions, memory declarations, and <code>PRAGMA EXTERN</code>s.</p>
+<h1 id="examples">Examples</h1>
 
-<p>You can use this view to mutate the program's instructions,
-by appending/extending it, inserting/deleting from it, or assigning to a slice of it;
-however, you only do so with body instructions, as described above.
-Attempting to add other instructions will raise a <code>ValueError</code>;
-use <code><a href="#Program.add_instruction">add_instruction</a></code>/<code><a href="#Program.add_instructions">add_instructions</a></code> instead.</p>
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="instructions.html">quil.instructions</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">AttributeValue</span><span class="p">,</span> <span class="n">FrameIdentifier</span><span class="p">,</span> <span class="n">Qubit</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.program</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span> <span class="o">=</span> <span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s1">&#39;DEFFRAME 0 &quot;rf&quot;:</span><span class="se">\n</span><span class="s1">    SAMPLE-RATE: 1.0&#39;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">frame</span> <span class="o">=</span> <span class="n">FrameIdentifier</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;rf&quot;</span><span class="p">,</span> <span class="n">qubits</span><span class="o">=</span><span class="p">[</span><span class="n">Qubit</span><span class="p">(</span><span class="mi">0</span><span class="p">)])</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">list</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">frames</span><span class="p">)</span> <span class="o">==</span> <span class="p">[</span><span class="n">frame</span><span class="p">]</span>
+<span class="kc">True</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">list</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">frames</span><span class="p">[</span><span class="n">frame</span><span class="p">])</span>
+<span class="p">[</span><span class="s1">&#39;SAMPLE-RATE&#39;</span><span class="p">]</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">frames</span><span class="p">[</span><span class="n">frame</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;HARDWARE-OBJECT&quot;</span><span class="p">:</span> <span class="n">AttributeValue</span><span class="o">.</span><span class="n">String</span><span class="p">(</span><span class="s2">&quot;q0&quot;</span><span class="p">)}</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">list</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">frames</span><span class="p">[</span><span class="n">frame</span><span class="p">])</span>
+<span class="p">[</span><span class="s1">&#39;HARDWARE-OBJECT&#39;</span><span class="p">]</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">frames</span><span class="p">[</span><span class="n">frame</span><span class="p">][</span><span class="s2">&quot;SAMPLE-RATE&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">AttributeValue</span><span class="o">.</span><span class="n">String</span><span class="p">(</span><span class="s2">&quot;x&quot;</span><span class="p">)</span>  <span class="c1"># doctest: +ELLIPSIS</span>
+<span class="n">Traceback</span> <span class="p">(</span><span class="n">most</span> <span class="n">recent</span> <span class="n">call</span> <span class="n">last</span><span class="p">):</span>
+    <span class="o">...</span>
+<span class="ne">TypeError</span><span class="p">:</span> <span class="o">...</span>
+</code></pre>
+</div>
 </div>
 
 
@@ -2253,6 +2642,41 @@ use <code><a href="#Program.add_instruction">add_instruction</a></code>/<code><a
     <a class="headerlink" href="#Program.body_instructions"></a>
     
             <div class="docstring"><p>This is an alternative alias for <code><a href="#Program.instructions">instructions</a></code>.</p>
+</div>
+
+
+                            </div>
+                            <div id="Program.pragma_extern_map" class="classattr">
+                                <div class="attr variable">
+            <span class="name">pragma_extern_map</span>
+
+        
+    </div>
+    <a class="headerlink" href="#Program.pragma_extern_map"></a>
+    
+            <div class="docstring"><p>Return a live, mutable view of the program's <code>PRAGMA EXTERN</code> instructions.</p>
+
+<p>The keys are the names being declared extern
+(the first argument of each pragma), or <code>None</code> if a pragma has no such name.
+A pragma can only be stored under its own key, and must be <code>PRAGMA EXTERN</code>;
+otherwise a <code><a href="../quil.html#ValueError">quil.ValueError</a></code> is raised.
+See the documentation on the <code><a href="#Program">Program</a></code> class for important caveats about such views.</p>
+
+<h1 id="examples">Examples</h1>
+
+<div class="pdoc-code codehilite">
+<pre><span></span><code><span class="o">&gt;&gt;&gt;</span> <span class="kn">from</span><span class="w"> </span><span class="nn"><a href="">quil.program</a></span><span class="w"> </span><span class="kn">import</span> <span class="n">Program</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span> <span class="o">=</span> <span class="n"><a href="#Program.parse">Program.parse</a></span><span class="p">(</span><span class="s1">&#39;PRAGMA EXTERN foo &quot;BIT (a: REAL[1])&quot;&#39;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">list</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">pragma_extern_map</span><span class="p">)</span>
+<span class="p">[</span><span class="s1">&#39;foo&#39;</span><span class="p">]</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">extern</span> <span class="o">=</span> <span class="n">program</span><span class="o">.</span><span class="n">pragma_extern_map</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;foo&quot;</span><span class="p">)</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">pragma_extern_map</span><span class="p">)</span>
+<span class="mi">0</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="n">program</span><span class="o">.</span><span class="n">pragma_extern_map</span><span class="p">[</span><span class="s2">&quot;foo&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">extern</span>
+<span class="o">&gt;&gt;&gt;</span> <span class="nb">list</span><span class="p">(</span><span class="n">program</span><span class="o">.</span><span class="n">pragma_extern_map</span><span class="p">)</span>
+<span class="p">[</span><span class="s1">&#39;foo&#39;</span><span class="p">]</span>
+</code></pre>
+</div>
 </div>
 
 
@@ -2316,6 +2740,28 @@ use <code><a href="#Program.add_instruction">add_instruction</a></code>/<code><a
                                 </dl>
                             </div>
                 </section>
+                <section id="RemovedFrameAttributes">
+                    <div class="attr class">
+            
+    <span class="def">class</span>
+    <span class="name">RemovedFrameAttributes</span>:
+
+        
+    </div>
+    <a class="headerlink" href="#RemovedFrameAttributes"></a>
+    
+            <div class="docstring"><p>Owner of the attributes of a frame that is no longer in a program.</p>
+
+<p><code>MutableMappingOf::remove</code> (as used by <code>program.frames.pop(frame)</code>) must return the same
+value type as <code>get</code>, which is the live view of a frame's attributes (a <code>MappingOf</code> over [<code>FrameAttributesSource</code>]).
+But once a frame is removed, a live view would read as empty, which is useless to the caller.
+So the removed attributes are moved into this object, which owns them,
+and the returned mapping views it rather than the program.
+It's <code>frozen</code> because nothing ever mutates it after creation.</p>
+</div>
+
+
+                </section>
                 <section id="ScheduleSeconds">
                     <div class="attr class">
             
@@ -2374,19 +2820,6 @@ each of which is assigned a start time and duration.</p>
 </div>
 
 
-                            <div id="ScheduleSecondsItem.instruction_index" class="classattr">
-                                <div class="attr variable">
-            <span class="name">instruction_index</span>
-
-        
-    </div>
-    <a class="headerlink" href="#ScheduleSecondsItem.instruction_index"></a>
-    
-            <div class="docstring"><p>The time span during which the instruction is scheduled.</p>
-</div>
-
-
-                            </div>
                             <div id="ScheduleSecondsItem.time_span" class="classattr">
                                 <div class="attr variable">
             <span class="name">time_span</span>
@@ -2396,6 +2829,19 @@ each of which is assigned a start time and duration.</p>
     <a class="headerlink" href="#ScheduleSecondsItem.time_span"></a>
     
             <div class="docstring"><p>The index of the instruction within the basic block.</p>
+</div>
+
+
+                            </div>
+                            <div id="ScheduleSecondsItem.instruction_index" class="classattr">
+                                <div class="attr variable">
+            <span class="name">instruction_index</span>
+
+        
+    </div>
+    <a class="headerlink" href="#ScheduleSecondsItem.instruction_index"></a>
+    
+            <div class="docstring"><p>The time span during which the instruction is scheduled.</p>
 </div>
 
 
@@ -2427,20 +2873,6 @@ each of which is assigned a start time and duration.</p>
 </div>
 
 
-                            <div id="TimeSpanSeconds.start" class="classattr">
-                                <div class="attr variable">
-            <span class="name">start</span>
-
-        
-    </div>
-    <a class="headerlink" href="#TimeSpanSeconds.start"></a>
-    
-            <div class="docstring"><p>The inclusive start time of the time span,
-in seconds relative to the start of the scheduling context (such as the basic block).</p>
-</div>
-
-
-                            </div>
                             <div id="TimeSpanSeconds.end" class="classattr">
                                 <div class="attr variable">
             <span class="name">end</span>
@@ -2452,6 +2884,20 @@ in seconds relative to the start of the scheduling context (such as the basic bl
             <div class="docstring"><p>The end time of the time span, in seconds.</p>
 
 <p>This is the sum of the start time and duration.</p>
+</div>
+
+
+                            </div>
+                            <div id="TimeSpanSeconds.start" class="classattr">
+                                <div class="attr variable">
+            <span class="name">start</span>
+
+        
+    </div>
+    <a class="headerlink" href="#TimeSpanSeconds.start"></a>
+    
+            <div class="docstring"><p>The inclusive start time of the time span,
+in seconds relative to the start of the scheduling context (such as the basic block).</p>
 </div>
 
 
