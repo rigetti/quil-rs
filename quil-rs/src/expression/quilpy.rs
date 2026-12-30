@@ -1033,7 +1033,7 @@ impl Address {
     pyo3::pyclass(
         module = "quil._quil.expression",
         extends = PyExpression,
-        eq, frozen, hash, from_py_object, get_all
+        eq, frozen, hash, skip_from_py_object, get_all
     )
 )]
 #[cfg_attr(not(feature = "python"), strip_pyo3)]

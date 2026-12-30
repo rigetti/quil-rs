@@ -945,7 +945,7 @@ mod test {
         hash,
         str,
         rename_all = "SCREAMING_SNAKE_CASE",
-        from_py_object
+        skip_from_py_object
     )
 )]
 #[cfg_attr(test, derive(Arbitrary))]
@@ -986,7 +986,7 @@ impl fmt::Display for ExpressionFunction {
         hash,
         str,
         rename_all = "SCREAMING_SNAKE_CASE",
-        from_py_object
+        skip_from_py_object
     )
 )]
 #[cfg_attr(test, derive(Arbitrary))]
@@ -1022,7 +1022,7 @@ impl fmt::Display for PrefixOperator {
         hash,
         str,
         rename_all = "SCREAMING_SNAKE_CASE",
-        from_py_object
+        skip_from_py_object
     )
 )]
 #[cfg_attr(test, derive(Arbitrary))]

@@ -124,7 +124,7 @@ impl<T: WaveformData> parse::Extractable<T> for CommonBuiltinParameters<T> {
         get_all,
         set_all,
         eq,
-        from_py_object
+        skip_from_py_object
     )
 )]
 pub struct ExplicitCommonBuiltinParameters {

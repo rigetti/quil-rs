@@ -61,7 +61,7 @@ pub struct Gate {
         frozen,
         hash,
         rename_all = "SCREAMING_SNAKE_CASE",
-        from_py_object
+        skip_from_py_object
     )
 )]
 pub enum GateModifier {
@@ -1352,7 +1352,7 @@ mod test_gate_definition {
         frozen,
         hash,
         rename_all = "SCREAMING_SNAKE_CASE",
-        from_py_object
+        skip_from_py_object
     )
 )]
 pub enum GateType {

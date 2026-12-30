@@ -160,6 +160,118 @@ mod test_union {
     }
 }
 
+/// Implement `FromPyObject` for `Copy` pyclasses by dereferencing, rather than cloning.
+///
+/// PyO3's `from_py_object` option generates a `.clone()`,
+/// which trips `clippy::clone_on_copy` for `Copy` types.
+/// Such classes should use `skip_from_py_object` and implement `FromPyObject` manually.
+/// If there's no other reason to manually implement `FromPyObject`,
+/// you can use this macro by just adding the type to the list below.
+macro_rules! impl_from_py_copy {
+    ($($T:ty),+ $(,)?) => {$(
+        impl<'a, 'py> pyo3::FromPyObject<'a, 'py> for $T {
+            type Error = $crate::quilpy::pycopy::CopyExtractError<'a, 'py>;
+
+            fn extract(obj: pyo3::Borrowed<'a, 'py, pyo3::PyAny>) -> Result<Self, Self::Error> {
+                $crate::quilpy::pycopy::extract_copy_from_pyobject::<$T>(obj)
+            }
+        }
+    )+};
+}
+
+// Find missing types using `cargo clippy --all-targets --all-features -- -D warnings`.
+// You'll see `clippy::clone_on_copy` warnings for `Copy` types that derive `from_py_object`.
+impl_from_py_copy!(
+    expression::quilpy::Number,
+    expression::ExpressionFunction,
+    expression::PrefixOperator,
+    expression::InfixOperator,
+    instruction::ArithmeticOperator,
+    instruction::BinaryOperator,
+    instruction::ComparisonOperator,
+    instruction::UnaryOperator,
+    instruction::GateModifier,
+    instruction::GateType,
+    waveform::builtin::ExplicitCommonBuiltinParameters,
+);
+
+#[doc(hidden)]
+mod pycopy {
+    use pyo3::{prelude::*, PyClass};
+
+    // This is very similar to the approach used in [`super::views::borrow::BorrowMode`].
+
+    /// Efficient implementation of [`FromPyObject`] for [`PyClass`]es that [`Copy`].
+    ///
+    /// This helper routes to the [`CopyFromPyObject`] trait,
+    /// which specializes for frozen vs. mutable [`PyClass`]es.
+    pub(super) fn extract_copy_from_pyobject<'a, 'py, T>(
+        obj: pyo3::Borrowed<'a, 'py, pyo3::PyAny>,
+    ) -> Result<T, CopyExtractError<'a, 'py>>
+    where
+        T: Copy + Sync + PyClass,
+        <T as PyClass>::Frozen: CopyFromPyObject,
+    {
+        <T::Frozen as CopyFromPyObject>::extract_from(obj)
+    }
+
+    /// Helper trait to specialize [`FromPyObject`] for [`PyClass`]es that are frozen vs. mutable.
+    pub(super) trait CopyFromPyObject {
+        fn extract_from<'a, 'py, T: Copy + Sync + PyClass<Frozen = Self>>(
+            obj: pyo3::Borrowed<'a, 'py, PyAny>,
+        ) -> Result<T, CopyExtractError<'a, 'py>>;
+    }
+
+    /// Specialization of [`CopyFromPyObject`] for frozen [`PyClass`]es.
+    ///
+    /// Frozen [`PyClass`]es can be extracted without runtime borrow checking.
+    impl CopyFromPyObject for pyo3::pyclass::boolean_struct::True {
+        fn extract_from<'a, 'py, T: Copy + Sync + PyClass<Frozen = Self>>(
+            obj: pyo3::Borrowed<'a, 'py, PyAny>,
+        ) -> Result<T, CopyExtractError<'a, 'py>> {
+            Ok(*pyo3::Borrowed::get(obj.cast::<T>()?))
+        }
+    }
+
+    /// Specialization of [`CopyFromPyObject`] for mutable [`PyClass`]es.
+    impl CopyFromPyObject for pyo3::pyclass::boolean_struct::False {
+        fn extract_from<'a, 'py, T: Copy + Sync + PyClass<Frozen = Self>>(
+            obj: pyo3::Borrowed<'a, 'py, PyAny>,
+        ) -> Result<T, CopyExtractError<'a, 'py>> {
+            Ok(*obj.extract::<pyo3::PyClassGuard<'_, T>>()?)
+        }
+    }
+
+    #[derive(Debug)]
+    pub enum CopyExtractError<'a, 'py> {
+        CastError(pyo3::CastError<'a, 'py>),
+        // A `PyClassGuardError` is actually just an `Option<CastError>`,
+        // but we can't construct it.
+        GuardError(pyo3::pyclass::PyClassGuardError<'a, 'py>),
+    }
+
+    impl<'a, 'py> From<pyo3::CastError<'a, 'py>> for CopyExtractError<'a, 'py> {
+        fn from(err: pyo3::CastError<'a, 'py>) -> Self {
+            Self::CastError(err)
+        }
+    }
+
+    impl<'a, 'py> From<pyo3::pyclass::PyClassGuardError<'a, 'py>> for CopyExtractError<'a, 'py> {
+        fn from(err: pyo3::pyclass::PyClassGuardError<'a, 'py>) -> Self {
+            Self::GuardError(err)
+        }
+    }
+
+    impl From<CopyExtractError<'_, '_>> for pyo3::PyErr {
+        fn from(err: CopyExtractError<'_, '_>) -> Self {
+            match err {
+                CopyExtractError::CastError(err) => err.into(),
+                CopyExtractError::GuardError(err) => err.into(),
+            }
+        }
+    }
+}
+
 pub(crate) mod nonzero {
     /// A simple wrapper around [`std::num::NonZeroU64`] with [`pyo3_stub_gen::PyStubType`] information.
     #[derive(Copy, Clone, Debug, PartialEq, PartialOrd, Ord, Eq, Hash, pyo3::IntoPyObject)]

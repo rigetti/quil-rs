@@ -136,7 +136,7 @@ impl From<MemoryReference> for ArithmeticOperand {
         frozen,
         hash,
         rename_all = "SCREAMING_SNAKE_CASE",
-        from_py_object
+        skip_from_py_object
     )
 )]
 pub enum ArithmeticOperator {
@@ -205,7 +205,7 @@ impl Quil for BinaryOperand {
         frozen,
         hash,
         rename_all = "SCREAMING_SNAKE_CASE",
-        from_py_object
+        skip_from_py_object
     )
 )]
 pub enum BinaryOperator {
@@ -584,7 +584,7 @@ classical_operands! { ArithmeticOperand, BinaryOperand, ComparisonOperand }
         frozen,
         hash,
         rename_all = "SCREAMING_SNAKE_CASE",
-        from_py_object
+        skip_from_py_object
     )
 )]
 pub enum ComparisonOperator {
@@ -661,7 +661,7 @@ impl Quil for UnaryLogic {
         frozen,
         hash,
         rename_all = "SCREAMING_SNAKE_CASE",
-        from_py_object
+        skip_from_py_object
     )
 )]
 pub enum UnaryOperator {
