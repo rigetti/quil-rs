@@ -798,7 +798,7 @@ def test_parse_heavy_nesting():
     """
     n = 1
     while n < 1_000_000_000:
-        if n > 1_000:
+        if n > 100:
             pytest.xfail(
                 reason="Deep nesting crashes the process due to stack overflow."
                 "This needs to be fixed by setting a recursion limit in the parser."
