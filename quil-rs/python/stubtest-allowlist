@@ -59,3 +59,18 @@ quil.(_quil.)?instructions.ScalarType.OCTET
 quil.(_quil.)?instructions.ScalarType.REAL
 quil.(_quil.)?instructions.UnaryOperator.NEG
 quil.(_quil.)?instructions.UnaryOperator.NOT
+
+# The private view base classes (`_Sequence`, `_Mapping`, etc.) are intentionally
+# omitted from the stub's `__all__` (the stub generator skips underscore-prefixed names),
+# but PyO3 registers them in the runtime `__all__`.
+quil._quil.__all__
+
+# `Qubit` and `QubitPlaceholder` reject arbitrary subclasses at runtime via `__init_subclass__`,
+# but the stubs must still be non-`@final` so that the internal subclasses can derive from them.
+quil.(_quil.)?instructions.Qubit
+quil.(_quil.)?instructions.QubitPlaceholder
+
+# The deprecated positional form of `CalibrationDefinition(name, parameters, ...)` is accepted at runtime
+# through the parameters named `identifier` and `instructions`,
+# but `name` and `parameters` are also (keyword-only) runtime parameters, which `stubtest` can't reconcile.
+quil.(_quil.)?instructions.CalibrationDefinition.__new__

@@ -1,11 +1,12 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::ops::Range;
 use std::str::FromStr;
 
 use indexmap::IndexMap;
 use numpy::{Complex64, PyArray2, ToPyArray};
 use pyo3::{
-    exceptions::{PyDeprecationWarning, PyTypeError, PyUnicodeDecodeError, PyValueError},
+    conversion::FromPyObjectOwned,
+    exceptions::{PyTypeError, PyUnicodeDecodeError},
     prelude::*,
     types::{PyBytes, PyFunction, PyRange, PyTuple},
     PyErr,
@@ -15,15 +16,18 @@ use rigetti_pyo3::{create_init_submodule, impl_repr};
 #[cfg(feature = "stubs")]
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pyclass_complex_enum, gen_stub_pymethods};
 
+use crate::instruction::quilpy::AnyInstruction;
+use crate::instruction::{CircuitDefinition, GateDefinition, Label};
+use crate::quilpy::{OneOrMore, Seq2};
 use crate::{
     instruction::{
-        quilpy::OwnedGateSignature, CalibrationDefinition, Declaration, DefaultHandler,
-        ExternPragmaMap, FrameAttributes, FrameIdentifier, Gate, Instruction,
-        MeasureCalibrationDefinition, Measurement, MemoryReference, Qubit, QubitPlaceholder,
-        Target, TargetPlaceholder, Waveform,
+        quilpy::OwnedGateSignature, AttributeValue, CalibrationDefinition, Declaration,
+        DefaultHandler, ExternPragmaMap, FrameAttributes, FrameIdentifier, Gate, Instruction,
+        MeasureCalibrationDefinition, Measurement, MemoryReference, Pragma, Qubit,
+        QubitPlaceholder, Target, TargetPlaceholder, Waveform,
     },
     quil::Quil,
-    quilpy::{errors, impl_to_quil},
+    quilpy::{errors, impl_to_quil, py_deprecated, views},
 };
 
 use super::{
@@ -33,7 +37,7 @@ use super::{
     },
     scheduling::{ComputedScheduleItem, Schedule, Seconds, TimeSpan},
     CalibrationExpansion, CalibrationSource, Calibrations, DefGateSequenceExpansion,
-    ExpansionResult, FrameSet, InstructionIndex, MemoryRegion, Program, Result, SourceMap,
+    ExpansionResult, FrameSet, InstructionIndex, MemoryRegion, Program, Result, Section, SourceMap,
     SourceMapEntry, SourceMapIndexable,
 };
 
@@ -43,6 +47,7 @@ create_init_submodule! {
         CalibrationExpansion,
         CalibrationSource,
         Calibrations, // Python: CalibrationSet
+        CalibrationsView,
         ControlFlowGraphOwned, // Python: ControlFlowGraph
         FlatExpansionResult,
         FrameSet,
@@ -52,6 +57,7 @@ create_init_submodule! {
         OwnedDefGateSequenceExpansion,
         Program,
         PyScheduleSeconds,
+        RemovedFrameAttributes,
         ScheduleSecondsItem,
         TimeSpanSeconds
     ],
@@ -62,6 +68,15 @@ create_init_submodule! {
         errors::BasicBlockScheduleError,
         errors::QubitGraphError
     ],
+}
+
+pub(crate) fn post_init(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    let py = m.py();
+
+    m.add("InstructionIndex", py.get_type::<pyo3::types::PyInt>())?;
+    m.add("Seconds", py.get_type::<pyo3::types::PyFloat>())?;
+
+    Ok(())
 }
 
 impl_repr!(BasicBlockOwned);
@@ -95,56 +110,566 @@ impl Program {
         <Self as std::str::FromStr>::from_str(input)
     }
 
-    // These getters/overrides are to work around mypy issues with the type names.
+    // TODO(migration-guide):
+    // Previously, `quil` used auto-generated setters for `Program` attributes,
+    // but that has a high risk of breaking the `Program`'s internal state.
+    // PyQuil wraps `quil`'s `Program` class, and currently relies on being able to do that.
+    // We could probably just make those properties read-only
+    // and provide methods to add/remove/modify the relevant instructions,
+    // particularly if a "live mapping view" implementation is too unwieldy to implement.
+    // It would be a breaking change for `quil` users, but it can hidden by PyQuil.
+
+    // Note: The overrides below are to work around mypy issues with the type names.
     // See: https://github.com/python/mypy/issues/4146
     // See: https://github.com/Jij-Inc/pyo3-stub-gen/issues/493
-    #[gen_stub(override_return_type(
-        type_repr = "builtins.dict[typing.Optional[builtins.str], builtins.list[_quil.instructions.Instruction]]",
-        imports = ("quil._quil", "builtins", "typing"),
-    ))]
-    #[getter]
-    fn pragma_extern_map(&self) -> ExternPragmaMap {
-        self.extern_pragma_map.clone()
+    // Note: Some of these fields use auto-generated getters from PyO3.  See the `Program` struct.
+    /// Return a live, **read-only** view of the program's calibrations.
+    ///
+    /// The view reflects later changes to the program, but cannot itself be used to change them.
+    /// To change calibrations, add or replace `DEFCAL` instructions
+    /// (for example, with `add_instruction`) or assign a `CalibrationSet`.
+    /// See the documentation on the `Program` class for important caveats about such views.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> program = Program.parse("DEFCAL X 0:\n    NOP")
+    /// >>> calibrations = program.calibrations
+    /// >>> len(calibrations)
+    /// 1
+    /// >>> program.add_instructions(Program.parse("DEFCAL Y 0:\n    NOP").to_instructions())
+    /// >>> [calibration.identifier.name for calibration in calibrations.calibrations]
+    /// ['X', 'Y']
+    /// ```
+    #[getter(calibrations)]
+    fn py_calibrations(slf: Bound<'_, Self>) -> CalibrationsView {
+        CalibrationsView {
+            program: slf.unbind(),
+        }
     }
 
-    #[gen_stub(override_return_type(
-        type_repr = "builtins.set[_quil.instructions.Qubit]",
-        imports = ("quil._quil", "builtins"),
-    ))]
-    #[getter]
-    fn used_qubits(&self) -> HashSet<Qubit> {
-        self.used_qubits.clone()
+    /// Replace all of the program's calibrations with those of a `CalibrationSet`
+    /// (or of the view returned by `Program.calibrations`).
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> source = Program.parse("DEFCAL X 0:\n    NOP")
+    /// >>> program = Program()
+    /// >>> program.calibrations = source.calibrations
+    /// >>> len(program.calibrations)
+    /// 1
+    /// ```
+    #[setter(calibrations)]
+    fn set_calibrations(slf: &Bound<'_, Self>, calibrations: CalibrationsArg) -> PyResult<()> {
+        let calibrations = match calibrations {
+            CalibrationsArg::Set(calibrations) => calibrations,
+            CalibrationsArg::View(view) => view
+                .get()
+                .program
+                .bind(slf.py())
+                .try_borrow()?
+                .calibrations
+                .clone(),
+        };
+        slf.try_borrow_mut()?.calibrations = calibrations;
+        Ok(())
     }
 
+    /// Return a live, mutable view of the program's `PRAGMA EXTERN` instructions.
+    ///
+    /// The keys are the names being declared extern
+    /// (the first argument of each pragma), or `None` if a pragma has no such name.
+    /// A pragma can only be stored under its own key, and must be `PRAGMA EXTERN`;
+    /// otherwise a `quil.ValueError` is raised.
+    /// See the documentation on the `Program` class for important caveats about such views.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> program = Program.parse('PRAGMA EXTERN foo "BIT (a: REAL[1])"')
+    /// >>> list(program.pragma_extern_map)
+    /// ['foo']
+    /// >>> extern = program.pragma_extern_map.pop("foo")
+    /// >>> len(program.pragma_extern_map)
+    /// 0
+    /// >>> program.pragma_extern_map["foo"] = extern
+    /// >>> list(program.pragma_extern_map)
+    /// ['foo']
+    /// ```
     #[gen_stub(override_return_type(
-        type_repr = "builtins.dict[builtins.str, _quil.instructions.Waveform]",
-        imports = ("quil._quil", "builtins"),
+        type_repr = "collections.abc.MutableMapping[typing.Optional[builtins.str], _quil.instructions.Pragma]",
+        imports = ("collections.abc", "builtins", "typing", "quil._quil")
     ))]
-    #[getter]
-    fn waveforms(&self) -> IndexMap<String, Waveform> {
-        self.waveforms.clone()
+    #[getter(pragma_extern_map)]
+    fn py_pragma_extern_map(
+        slf: Bound<'_, Self>,
+    ) -> views::MutableMappingOf<Option<String>, Pragma> {
+        views::MutableMappingOf::new(slf, ExternPragmaMapSource)
     }
 
-    #[setter]
+    /// Return a live, mutable view of the program's frame definitions, keyed by `FrameIdentifier`.
+    ///
+    /// Each value is itself a live, **read-only** mapping of the frame's attributes.
+    /// To change a frame's attributes, assign a whole new mapping to the frame's key.
+    /// See the documentation on the `Program` class for important caveats about such views.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.instructions import AttributeValue, FrameIdentifier, Qubit
+    /// >>> from quil.program import Program
+    /// >>> program = Program.parse('DEFFRAME 0 "rf":\n    SAMPLE-RATE: 1.0')
+    /// >>> frame = FrameIdentifier(name="rf", qubits=[Qubit(0)])
+    /// >>> list(program.frames) == [frame]
+    /// True
+    /// >>> list(program.frames[frame])
+    /// ['SAMPLE-RATE']
+    /// >>> program.frames[frame] = {"HARDWARE-OBJECT": AttributeValue.String("q0")}
+    /// >>> list(program.frames[frame])
+    /// ['HARDWARE-OBJECT']
+    /// >>> program.frames[frame]["SAMPLE-RATE"] = AttributeValue.String("x")  # doctest: +ELLIPSIS
+    /// Traceback (most recent call last):
+    ///     ...
+    /// TypeError: ...
+    /// ```
+    #[getter(frames)]
+    fn py_frames(
+        slf: Bound<'_, Self>,
+    ) -> views::MutableMappingOf<FrameIdentifier, views::MappingOf<String, AttributeValue>> {
+        let program = slf.clone().unbind();
+        views::MutableMappingOf::new(slf, FramesSource { program })
+    }
+
+    /// Replace all of the program's frame definitions
+    /// with a `FrameSet` or a mapping from `FrameIdentifier`s to mappings of attributes.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.instructions import AttributeValue, FrameIdentifier, Qubit
+    /// >>> from quil.program import Program
+    /// >>> frame = FrameIdentifier(name="rf", qubits=[Qubit(0)])
+    /// >>> program = Program()
+    /// >>> program.frames = {frame: {"HARDWARE-OBJECT": AttributeValue.String("q0")}}
+    /// >>> len(program.frames)
+    /// 1
+    /// ```
+    #[setter(frames)]
+    fn set_frames(slf: &Bound<'_, Self>, frames: FramesArg) -> PyResult<()> {
+        let frames = match frames {
+            FramesArg::Set(frame_set) => frame_set.frames,
+            FramesArg::Mapping(views::KVPairs(pairs)) => pairs
+                .into_iter()
+                .map(|(identifier, views::KVPairs(attributes))| {
+                    (identifier, attributes.into_iter().collect())
+                })
+                .collect(),
+        };
+        slf.try_borrow_mut()?.frames.frames = frames;
+        Ok(())
+    }
+
+    /// Return a live, mutable view of the program's memory declarations, keyed by name.
+    ///
+    /// This is a view over the same data as `memory_regions`,
+    /// but the returned values are `Declaration`s rather than `MemoryRegion`s.
+    /// See the documentation on the `Program` class for important caveats about such views.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.instructions import Declaration, ScalarType
+    /// >>> from quil.program import Program
+    /// >>> program = Program.parse("DECLARE ro BIT[2]")
+    /// >>> program.declarations["ro"].size.length
+    /// 2
+    /// >>> program.declarations["theta"] = Declaration("theta", ScalarType.REAL)
+    /// >>> list(program.declarations)
+    /// ['ro', 'theta']
+    /// ```
+    #[getter(declarations)]
+    fn py_declarations(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, Declaration> {
+        views::MutableMappingOf::new(
+            slf,
+            views::IndexMapSource {
+                map: views::field!(Program: memory_regions),
+                view: |name, region: &MemoryRegion| Declaration {
+                    name: name.to_string(),
+                    size: region.size.clone(),
+                    sharing: region.sharing.clone(),
+                },
+                store: |key, declaration: Declaration| {
+                    check_key_matches_name("declaration", key, &declaration.name)?;
+                    Ok(MemoryRegion {
+                        size: declaration.size,
+                        sharing: declaration.sharing,
+                    })
+                },
+            },
+        )
+    }
+
+    /// Return a live, mutable view of the program's memory regions, keyed by name.
+    ///
+    /// See the documentation on the `Program` class for important caveats about such views.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> program = Program.parse("DECLARE ro BIT[2]")
+    /// >>> list(program.memory_regions)
+    /// ['ro']
+    /// >>> del program.memory_regions["ro"]
+    /// >>> len(program.memory_regions)
+    /// 0
+    /// ```
+    #[getter(memory_regions)]
+    fn py_memory_regions(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, MemoryRegion> {
+        views::MutableMappingOf::new(
+            slf,
+            views::IndexMapSource {
+                map: views::field!(Program: memory_regions),
+                view: |_, region: &MemoryRegion| region.clone(),
+                store: |_, region: MemoryRegion| Ok(region),
+            },
+        )
+    }
+
+    /// Replace all of the program's memory regions with the entries of the given mapping.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> source = Program.parse("DECLARE ro BIT[2]")
+    /// >>> program = Program()
+    /// >>> program.memory_regions = source.memory_regions
+    /// >>> list(program.memory_regions)
+    /// ['ro']
+    /// ```
+    #[setter(memory_regions)]
+    fn set_memory_regions(
+        slf: &Bound<'_, Self>,
+        memory_regions: views::KVPairs<String, MemoryRegion>,
+    ) -> PyResult<()> {
+        replace_string_map(
+            slf,
+            memory_regions,
+            |program| &mut program.memory_regions,
+            |_, region: MemoryRegion| Ok(region),
+        )
+    }
+
+    /// Return a live, mutable view of the program's waveform definitions, keyed by name.
+    ///
+    /// See the documentation on the `Program` class for important caveats about such views.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> program = Program.parse("DEFWAVEFORM wf:\n    1, 2")
+    /// >>> list(program.waveforms)
+    /// ['wf']
+    /// >>> waveform = program.waveforms.pop("wf")
+    /// >>> len(program.waveforms)
+    /// 0
+    /// >>> program.waveforms["wf"] = waveform
+    /// >>> list(program.waveforms)
+    /// ['wf']
+    /// ```
+    #[gen_stub(override_return_type(
+        type_repr = "collections.abc.MutableMapping[builtins.str, _quil.instructions.Waveform]",
+        imports = ("collections.abc", "builtins", "typing", "quil._quil")
+    ))]
+    #[getter(waveforms)]
+    fn py_waveforms(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, Waveform> {
+        views::MutableMappingOf::new(
+            slf,
+            views::IndexMapSource {
+                map: views::field!(Program: waveforms),
+                view: |_, waveform: &Waveform| waveform.clone(),
+                store: |_, waveform: Waveform| Ok(waveform),
+            },
+        )
+    }
+
+    /// Replace all of the program's waveforms with the entries of the given mapping.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> source = Program.parse("DEFWAVEFORM wf:\n    1, 2")
+    /// >>> program = Program()
+    /// >>> program.waveforms = source.waveforms
+    /// >>> list(program.waveforms)
+    /// ['wf']
+    /// ```
+    #[setter(waveforms)]
     fn set_waveforms(
-        &mut self,
+        slf: &Bound<'_, Self>,
         #[gen_stub(override_type(
-            type_repr = "typing.Mapping[builtins.str, _quil.instructions.Waveform]",
-            imports = ("quil._quil", "typing"),
+            type_repr = "collections.abc.Mapping[builtins.str, _quil.instructions.Waveform]",
+            imports = ("collections.abc", "builtins", "quil._quil")
         ))]
-        waveforms: IndexMap<String, Waveform>,
-    ) {
-        self.waveforms = waveforms;
+        waveforms: views::KVPairs<String, Waveform>,
+    ) -> PyResult<()> {
+        replace_string_map(
+            slf,
+            waveforms,
+            |program| &mut program.waveforms,
+            |_, waveform: Waveform| Ok(waveform),
+        )
     }
 
+    /// Returns a live, mutable view of the program's gate definitions, keyed by name.
+    ///
+    /// See the documentation on the `Program` class for important caveats about such views.
+    ///
+    /// A `GateDefinition` can only be stored under its own `name`;
+    /// attempting to store it under another key raises a `quil.ValueError`.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> program = Program.parse("DEFGATE FOO:\n    1, 0\n    0, 1")
+    /// >>> list(program.gate_definitions)
+    /// ['FOO']
+    /// >>> program.gate_definitions["BAR"] = program.gate_definitions["FOO"]  # doctest: +ELLIPSIS
+    /// Traceback (most recent call last):
+    ///     ...
+    /// quil._quil.ValueError: ...
+    /// ```
+    #[getter(gate_definitions)]
+    fn py_gate_definitions(
+        slf: Bound<'_, Self>,
+    ) -> views::MutableMappingOf<String, GateDefinition> {
+        views::MutableMappingOf::new(
+            slf,
+            views::IndexMapSource {
+                map: views::field!(Program: gate_definitions),
+                view: |_, definition: &GateDefinition| definition.clone(),
+                store: |key, value| store_gate_definition(key, value),
+            },
+        )
+    }
+
+    /// Replace all of the program's gate definitions with the entries of the given mapping.
+    ///
+    /// A `GateDefinition` can only be stored under its own `name`;
+    /// attempting to store it under another key raises a `quil.ValueError`.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> source = Program.parse("DEFGATE FOO:\n    1, 0\n    0, 1")
+    /// >>> program = Program()
+    /// >>> program.gate_definitions = source.gate_definitions
+    /// >>> list(program.gate_definitions)
+    /// ['FOO']
+    /// ```
+    #[setter(gate_definitions)]
+    fn set_gate_definitions(
+        slf: &Bound<'_, Self>,
+        gate_definitions: views::KVPairs<String, GateDefinition>,
+    ) -> PyResult<()> {
+        replace_string_map(
+            slf,
+            gate_definitions,
+            |program| &mut program.gate_definitions,
+            store_gate_definition,
+        )
+    }
+
+    /// Return a live, mutable view of the program's circuit definitions, keyed by name.
+    ///
+    /// See the documentation on the `Program` class for important caveats about such views.
+    ///
+    /// A `CircuitDefinition` can only be stored under its own `name`;
+    /// attempting to store it under another key raises a `quil.ValueError`.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> program = Program.parse("DEFCIRCUIT C:\n    X 0")
+    /// >>> list(program.circuits)
+    /// ['C']
+    /// >>> del program.circuits["C"]
+    /// >>> len(program.circuits)
+    /// 0
+    /// ```
+    #[getter(circuits)]
+    fn py_circuits(slf: Bound<'_, Self>) -> views::MutableMappingOf<String, CircuitDefinition> {
+        views::MutableMappingOf::new(
+            slf,
+            views::IndexMapSource {
+                map: views::field!(Program: circuits),
+                view: |_, circuit: &CircuitDefinition| circuit.clone(),
+                store: |key, value| store_circuit_definition(key, value),
+            },
+        )
+    }
+
+    /// Replace all of the program's circuit definitions with the entries of the given mapping.
+    ///
+    /// A `CircuitDefinition` can only be stored under its own `name`;
+    /// attempting to store it under another key raises a `quil.ValueError`.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> source = Program.parse("DEFCIRCUIT C:\n    X 0")
+    /// >>> program = Program()
+    /// >>> program.circuits = source.circuits
+    /// >>> list(program.circuits)
+    /// ['C']
+    /// ```
+    #[setter(circuits)]
+    fn set_circuits(
+        slf: &Bound<'_, Self>,
+        circuits: views::KVPairs<String, CircuitDefinition>,
+    ) -> PyResult<()> {
+        replace_string_map(
+            slf,
+            circuits,
+            |program| &mut program.circuits,
+            store_circuit_definition,
+        )
+    }
+
+    /// Return a live, mutable view over the program's instructions.
+    ///
+    /// The return value is a `collections.abc.MutableSequence` over the instructions
+    /// that reflects later changes to the program.
+    /// See the documentation on the `Program` class for important caveats about such view.
+    ///
+    /// The view reflects only the program's body instructions,
+    /// that is, instructions _other than_ definitions, memory declarations, and `PRAGMA EXTERN`s.
+    ///
+    /// You can use this view to mutate the program's instructions,
+    /// by appending/extending it, inserting/deleting from it, or assigning to a slice of it;
+    /// however, you only do so with body instructions, as described above.
+    /// Attempting to add other instructions will raise a `quil.ValueError`;
+    /// use `add_instruction`/`add_instructions` instead.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.program import Program
+    /// >>> program = Program.parse("X 0")
+    /// >>> instructions = program.instructions
+    /// >>> program.add_instructions(Program.parse("Y 0").to_instructions())
+    /// >>> len(instructions)
+    /// 2
+    /// >>> del instructions[0]
+    /// >>> program.to_quil()
+    /// 'Y 0\n'
+    /// >>> instructions[:] = Program.parse("Z 1").to_instructions()
+    /// >>> program.to_quil()
+    /// 'Z 1\n'
+    /// ```
+    #[getter(instructions)]
+    fn py_instructions(
+        slf: Bound<'_, Self>,
+    ) -> views::MutableSequenceOf<Instruction, AnyInstruction> {
+        views::MutableSequenceOf::new(
+            slf,
+            |program| program.instructions.len(),
+            |program, index| Ok(program.instructions.get(index).cloned()),
+            |program, range, items| {
+                program.splice_instructions(range, items.into_iter().map(Into::into))
+            },
+        )
+    }
+
+    // TODO(migration-guide):
+    // PyQuil v4's `instruction` property returned a list of `p.declarations + p.instructions`,
+    // although setting it only replaced the program's body instructions,
+    // keeping all existing declarations, definitions, and pragmas.
+    // For consistency, our `instruction` property only provides access to the body instructions,
+    // if set to another list of instructions, it only permits body instructions.
+    // This is no doubt a behavioral change, but arguably a bug fix:
+    // existing code that sets the instructions will only break if it were buggy,
+    // but code that relied on `p.instructions` starting with memory declarations may break;
+    // however, `quil`'s `instruction` property always returned only body instructions,
+    // and PyQuil v5 still has its own `Program` wrapper, so we can provide the old behavior there.
+
+    /// Replace the program's instructions with the given sequence of instructions.
+    ///
+    /// This method is equivalent to clearing the program's current `instructions`
+    /// and then calling `add_instructions` with the given instructions.
+    /// Like modifications via `Program.instructions`, it only accepts body `Instruction`s,
+    /// and will raise an error if any other instruction kind is provided.
+    #[setter(instructions)]
+    fn set_instructions(
+        // See py_add_instruction for why we don't use `&mut self` here.
+        slf: Bound<'_, Self>,
+        instructions: Seq2<AnyInstruction, Instruction>,
+    ) -> PyResult<()> {
+        let mut program = slf.try_borrow_mut()?;
+        let range = 0..program.instructions.len();
+        program.splice_instructions(range, instructions)
+    }
+
+    /// This is an alternative alias for `instructions`.
     #[getter(body_instructions)]
-    fn py_body_instructions(&self) -> Vec<Instruction> {
-        self.instructions.clone()
+    fn py_body_instructions(
+        slf: Bound<'_, Self>,
+    ) -> views::MutableSequenceOf<Instruction, AnyInstruction> {
+        Self::py_instructions(slf)
     }
 
-    /// Return a deep copy of the `Program`.
-    fn copy(&self) -> Self {
-        self.clone()
+    /// This is an alternative alias for `instructions`.
+    #[setter(body_instructions)]
+    fn set_body_instructions(
+        slf: Bound<'_, Self>,
+        instructions: Seq2<AnyInstruction, Instruction>,
+    ) -> PyResult<()> {
+        Self::set_instructions(slf, instructions)
+    }
+
+    /// The qubits used by the program's body instructions, as a live, read-only set.
+    ///
+    /// Qubits in definitions (frames, waveforms, calibrations, ...) are not included.
+    /// See the documentation on the `Program` class for important caveats about such views.
+    ///
+    /// # Examples
+    ///
+    /// ```python
+    /// >>> from quil.instructions import Qubit
+    /// >>> from quil.program import Program
+    /// >>> program = Program.parse("X 0")
+    /// >>> used = program.used_qubits
+    /// >>> used == {Qubit(0)}
+    /// True
+    /// >>> program.add_instructions(Program.parse("CNOT 0 1").to_instructions())
+    /// >>> sorted(used, key=repr) == [Qubit(0), Qubit(1)]
+    /// True
+    /// ```
+    #[gen_stub(override_return_type(
+        type_repr = "collections.abc.Set[_quil.instructions.Qubit]",
+        imports = ("collections.abc", "builtins", "typing", "quil._quil")
+    ))]
+    #[getter]
+    fn used_qubits(slf: Bound<'_, Self>) -> views::SetOf<Qubit> {
+        views::SetOf::new(
+            slf,
+            |program: &Program| program.used_qubits.len(),
+            |program: &Program, qubit: &Qubit| program.used_qubits.contains(qubit),
+            views::Keys::snapshot(|program: &Program| {
+                program.used_qubits.iter().cloned().collect()
+            }),
+        )
     }
 
     /// Return the [control flow graph][] of the program.
@@ -154,23 +679,9 @@ impl Program {
         ControlFlowGraphOwned::from(ControlFlowGraph::from(self))
     }
 
-    // TODO (#470): Should this filtering move to Program?
-    // Should we assume memory_regions will always make up all
-    // declarations and simplify this?
-    // Note: the original comment predates the `quil-py`/`quil-rs` merge
-    // and can be found at 9db8cb4cfe75e67a4fa572e96e86ae8e59d0bdfc
-    // in the file /quil-py/src/program/mod.rs on line 180.
-    #[getter]
-    fn declarations(&self) -> HashMap<String, Declaration> {
-        self.to_instructions()
-            .into_iter()
-            .filter_map(|inst| match inst {
-                Instruction::Declaration(declaration) => {
-                    Some((declaration.name.clone(), declaration))
-                }
-                _ => None,
-            })
-            .collect()
+    /// Return a deep copy of the `Program`.
+    fn copy(&self) -> Self {
+        self.clone()
     }
 
     /// Expand any instructions in the program which have a matching calibration,
@@ -187,7 +698,7 @@ impl Program {
     /// the others unchanged. Note, the new program will drop any gate definitions which are no longer
     /// referenced in the program.
     ///
-    /// Recurses though each instruction while ensuring there is no cycle in the expansion graph (i.e. no sequence
+    /// Recurses through each instruction while ensuring there is no cycle in the expansion graph (i.e. no sequence
     /// gate definitions expand directly or indirectly into itself).
     ///
     /// :param predicate: If provided, only sequence gate definitions which match the predicate will be expanded.
@@ -227,7 +738,7 @@ impl Program {
     /// Expand any instructions in the program which have a matching sequence gate definition, leaving
     /// the others unchanged.
     ///
-    /// Recurses though each instruction while ensuring there is no cycle in the expansion graph (i.e. no sequence
+    /// Recurses through each instruction while ensuring there is no cycle in the expansion graph (i.e. no sequence
     /// gate definitions expand directly or indirectly into itself).
     ///
     /// :param predicate: If provided, only sequence gate definitions which match the predicate will be expanded.
@@ -316,17 +827,41 @@ impl Program {
         })
     }
 
-    /// Add a list of instructions to the end of the program.
-    #[pyo3(name = "add_instructions")]
-    fn py_add_instructions(
-        &mut self,
-        #[gen_stub(override_type(
-            type_repr = "typing.Sequence[_quil.instructions.Instruction]",
-            imports = ("quil._quil", "typing"),
-        ))]
-        instructions: Vec<Instruction>,
-    ) {
-        self.add_instructions(instructions);
+    /// Add an instruction to the end of the program.
+    ///
+    /// Note, parsing extern signatures is deferred here to maintain infallibility
+    /// of [`Program::add_instruction`]. This means that invalid `PRAGMA EXTERN`
+    /// instructions are still added to the [`Program::extern_pragma_map`];
+    /// duplicate `PRAGMA EXTERN` names are overwritten.
+    #[pyo3(name = "add_instruction")]
+    fn py_add_instruction(&mut self, instruction: AnyInstruction) {
+        self.add_instruction(instruction.into());
+    }
+
+    /// Add one or more instructions to the end of the program.
+    #[pyo3(name = "add_instructions", signature = (instructions, *more))]
+    fn py_add_instructions<'py>(
+        // This manages borrowing itself so that `pgm.add_instructions(pgm.instructions)` works;
+        // if we used `&mut self`, `pgm` is mutably borrowed before `instructions` is extracted,
+        // and so an attempt to (immutably) borrow `pgm.instructions` would cause a borrow error.
+        slf: &Bound<'py, Self>,
+        instructions: OneOrMore<AnyInstruction, Instruction>,
+        more: Seq2<AnyInstruction, Instruction>,
+    ) -> PyResult<()> {
+        // At the moment, has `Seq2`/`OneOrMore` have done their extractions,
+        // so there's no danger that iterating over `instructions` conflicts with borrowing `slf`
+        // (though as usual, it's possible `slf` is borrowed elsewhere).
+        // Consequently, at this point we can simply iterate the instructions and add them.
+        //
+        // Hypothetically, we could use a different implementation or type for those parameters
+        // to have a delayed extraction method, mainly to be more memory efficient,
+        // though at the cost of a more complex implementation to handle the borrow errors.
+        let mut program = slf.try_borrow_mut()?;
+        instructions
+            .into_iter()
+            .chain(more)
+            .for_each(|i| program.add_instruction(i));
+        Ok(())
     }
 
     /// Return a new ``Program`` containing only the instructions
@@ -351,8 +886,7 @@ impl Program {
 
     /// Resolve ``TargetPlaceholder``s and ``QubitPlaceholder``s within the program.
     ///
-    /// The resolved values will remain unique to that placeholder
-    /// within the scope of the program.
+    /// The resolved values will remain unique to that placeholder within the scope of the program.
     /// If you provide ``target_resolver`` and/or ``qubit_resolver``,
     /// those will be used to resolve those values respectively.
     /// If your resolver returns `None` for a particular placeholder,
@@ -484,12 +1018,7 @@ impl Program {
             // - `program.wrap_in_loop(loop_count_reference, start_target, end_target, iterations)`
             // - `program.wrap_in_loop(loop_count_reference, start_target, end_target, iterations = iterations)`
             (Some(EndTargetParam::Target(_)), Some(iterations)) => {
-                PyErr::warn(
-                    py,
-                    &py.get_type::<PyDeprecationWarning>(),
-                    c"`end_target` is deprecated and will be ignored",
-                    1,
-                )?;
+                py_deprecated!(py, c"`end_target` is deprecated and will be ignored")?;
                 iterations
             }
 
@@ -511,7 +1040,7 @@ impl Program {
         };
 
         if iterations == 0 {
-            return Err(PyValueError::new_err(
+            return Err(errors::ValueError::new_err(
                 "wrap_in_loop got a value of 0 for 'iterations'; \
                  this will produce an empty Program in future releases",
             ));
@@ -529,8 +1058,63 @@ impl Program {
         *self += rhs;
     }
 
-    /// This will raise an error if the program contains any unresolved
-    /// placeholders. This is because they can't be converted to valid quil,
+    // Provided for compatibility with PyQuil v4.
+    /// Return a copy of the `Program` wrapped in a loop that repeats `iterations` times.
+    ///
+    /// The loop is constructed by wrapping the body of the program in classical Quil instructions.
+    /// The given `loop_count_reference` must refer to an INTEGER memory region. The value at the
+    /// reference given will be set to `iterations` and decremented in the loop. The loop will
+    /// terminate when the reference reaches 0. For this reason your program should not itself
+    /// modify the value at the reference unless you intend to modify the remaining number of
+    /// iterations (i.e. to break the loop).
+    ///
+    /// The given `start_target` is used as a label to mark the start of the loop.
+    /// The default (`None`) will generate a `Target.Placeholder` which must be resolved
+    /// using `Program.resolve_placeholders` before you can generate Quil from the `Program`;
+    /// if you provide a `Target`, it must be unique within the `Program`.
+    ///
+    /// If `iterations` is 0, then a copy of the program is returned without any changes.
+    #[pyo3(
+        signature = (
+            num_iterations,
+            iteration_count_reference,
+            start_label,
+            *,
+            end_label=None,
+    ))]
+    fn with_loop(
+        &self,
+        py: Python<'_>,
+        num_iterations: u32,
+        #[gen_stub(override_type(
+            type_repr = "_quil.instructions.MemoryReference",
+            imports = ("quil._quil")
+        ))]
+        iteration_count_reference: MemoryReference,
+        #[gen_stub(override_type(
+            type_repr = "typing.Optional[_quil.instructions.Label]",
+            imports = ("quil._quil", "typing")
+        ))]
+        start_label: Option<&Label>,
+        #[gen_stub(override_type(
+            type_repr = "typing.Optional[_quil.instructions.Label]",
+            imports = ("quil._quil", "typing")
+        ))]
+        end_label: Option<&Label>,
+    ) -> PyResult<Self> {
+        if end_label.is_some() {
+            py_deprecated!(py, c"`end_label` is deprecated and will be ignored")?;
+        }
+        let start_label = start_label
+            .map(|label| label.target.clone())
+            .unwrap_or_else(|| {
+                Target::Placeholder(TargetPlaceholder::new("LOOPSTART".to_string()))
+            });
+        Ok(self.wrap_in_loop(iteration_count_reference, start_label, num_iterations))
+    }
+
+    /// This will raise an error if the program contains any unresolved placeholders.
+    /// This is because they can't be converted to valid quil,
     /// nor can they be serialized and deserialized in a consistent way.
     fn __getstate__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyBytes>> {
         Ok(PyBytes::new(py, self.to_quil()?.as_bytes()))
@@ -542,6 +1126,331 @@ impl Program {
         *self = Self::from_str(quil)?;
         Ok(())
     }
+}
+
+impl Program {
+    /// Replace the body instructions in `range` with `items`.
+    ///
+    /// This is used to implement the `MutableSequence` interface for `Program.instructions`.
+    ///
+    /// Unlike [`Program::add_instruction`], this places every item at the requested position,
+    /// and so it fails (without modifying the program) if any item is not a body instruction,
+    /// i.e., if [`Program::add_instruction`] would store it somewhere other than
+    /// [`Program::instructions`].
+    /// If given a non-body `Instruction`, it'll return an error and leave the program unchanged.
+    ///
+    /// # Panics
+    ///
+    /// Note that `range` must be valid for [`Vec::splice`].
+    /// This is verified by the `MutableSequence` before dispatching to this function,
+    /// but other callers should do so as well.
+    fn splice_instructions(
+        &mut self,
+        range: std::ops::Range<usize>,
+        instructions: impl IntoIterator<Item = Instruction>,
+    ) -> PyResult<()> {
+        // Use a temporary set to track new qubits used by the `Instruction`s being added.
+        // For efficiency, we do this as we validate the `Instruction`s are body instructions.
+        let mut new_qubits = HashSet::<Qubit>::new();
+        let items = instructions
+            .into_iter()
+            .inspect(|i| {
+                new_qubits.extend(i.get_qubits().into_iter().cloned());
+            })
+            .map(|i| {
+                if Section::of(&i) != Section::Body {
+                    return Err(errors::ValueError::new_err(
+                        "only body instructions (not definitions or PRAGMA EXTERN) can be set by index; \
+                         use add_instruction(s) to add definitions or PRAGMA EXTERN",
+                    ));
+                }
+                Ok(i)
+            }).collect::<PyResult<Vec<_>>>()?;
+
+        // Finish updating Qubit cache.
+        // Other instructions may still use the removed qubits, so a removal requires a rebuild.
+        let removed_qubits = self
+            .instructions
+            .splice(range, items)
+            .any(|removed| !removed.get_qubits().is_empty());
+        if removed_qubits {
+            self.rebuild_used_qubits();
+        } else {
+            self.used_qubits.extend(new_qubits);
+        }
+
+        Ok(())
+    }
+}
+
+/// What can be assigned to `Program.frames`.
+#[derive(FromPyObject)]
+enum FramesArg {
+    Set(FrameSet),
+    Mapping(views::KVPairs<FrameIdentifier, views::KVPairs<String, AttributeValue>>),
+}
+
+/// Owner of the attributes of a frame that is no longer in a program.
+///
+/// `MutableMappingOf::remove` (as used by `program.frames.pop(frame)`) must return the same
+/// value type as `get`, which is the live view of a frame's attributes (a `MappingOf` over [`FrameAttributesSource`]).
+/// But once a frame is removed, a live view would read as empty, which is useless to the caller.
+/// So the removed attributes are moved into this object, which owns them,
+/// and the returned mapping views it rather than the program.
+/// It's `frozen` because nothing ever mutates it after creation.
+#[cfg_attr(feature = "stubs", gen_stub_pyclass)]
+#[pyo3::pyclass(module = "quil._quil.program", frozen)]
+struct RemovedFrameAttributes(FrameAttributes);
+
+/// A read-only snapshot view of attributes that were removed from a program.
+///
+/// This is a `collections.abc.Mapping` of the same type as the live view of a frame's attributes
+/// but that stays valid and unchanged no matter what happens to the program afterward.
+///
+/// # Errors
+///
+/// Creating the Python object can fail (in practice, only on memory exhaustion).
+/// The attributes have already been removed from the program by then,
+/// and are lost along with the error.
+fn frozen_attributes_view(
+    py: Python<'_>,
+    attributes: FrameAttributes,
+) -> PyResult<views::MappingOf<String, AttributeValue>> {
+    let owner = Bound::new(py, RemovedFrameAttributes(attributes))?;
+    Ok(views::MappingOf::new(
+        owner,
+        views::FnSource::new(
+            |owner: &RemovedFrameAttributes| owner.0.len(),
+            |owner: &RemovedFrameAttributes, name: &String| owner.0.get(name).cloned(),
+            |owner: &RemovedFrameAttributes, position| {
+                owner.0.get_index(position).map(|(name, _)| name.clone())
+            },
+        ),
+    ))
+}
+
+/// The `pragma_extern_map` of a [`Program`].
+///
+/// An entry's key is derived from its value,
+/// so only `PRAGMA EXTERN`s stored under that key are accepted.
+struct ExternPragmaMapSource;
+
+impl views::MappingSource for ExternPragmaMapSource {
+    type Owner = Program;
+    type Key = Option<String>;
+    type Value = Pragma;
+
+    fn len(&self, program: &Program) -> usize {
+        program.extern_pragma_map.len()
+    }
+
+    fn get(&self, program: &Program, key: &Option<String>) -> Option<Pragma> {
+        program.extern_pragma_map.get(key).cloned()
+    }
+
+    fn key_at(&self, program: &Program, position: usize) -> Option<Option<String>> {
+        program
+            .extern_pragma_map
+            .get_index(position)
+            .map(|(key, _)| key.clone())
+    }
+}
+
+impl views::MutableMappingSource for ExternPragmaMapSource {
+    type Input = Pragma;
+
+    fn insert(&self, program: &mut Program, pairs: Vec<(Option<String>, Pragma)>) -> PyResult<()> {
+        for (key, pragma) in &pairs {
+            check_extern_pragma(key, pragma)?;
+        }
+        for (_, pragma) in pairs {
+            program.extern_pragma_map.insert(pragma);
+        }
+        Ok(())
+    }
+
+    fn remove(&self, program: &mut Program, key: &Option<String>) -> PyResult<Option<Pragma>> {
+        Ok(program.extern_pragma_map.shift_remove(key))
+    }
+}
+
+/// The `frames` of a [`Program`], whose values are live views of each frame's attributes.
+struct FramesSource {
+    /// The program, from which to make the views of each frame's attributes.
+    program: Py<Program>,
+}
+
+impl views::MappingSource for FramesSource {
+    type Owner = Program;
+    type Key = FrameIdentifier;
+    type Value = views::MappingOf<String, AttributeValue>;
+
+    fn len(&self, program: &Program) -> usize {
+        program.frames.frames.len()
+    }
+
+    fn get(&self, program: &Program, identifier: &FrameIdentifier) -> Option<Self::Value> {
+        program.frames.frames.contains_key(identifier).then(|| {
+            Python::attach(|py| {
+                views::MappingOf::new(
+                    self.program.bind(py).clone(),
+                    FrameAttributesSource {
+                        identifier: identifier.clone(),
+                    },
+                )
+            })
+        })
+    }
+
+    fn key_at(&self, program: &Program, position: usize) -> Option<FrameIdentifier> {
+        program
+            .frames
+            .frames
+            .get_index(position)
+            .map(|(identifier, _)| identifier.clone())
+    }
+}
+
+impl views::MutableMappingSource for FramesSource {
+    type Input = views::KVPairs<String, AttributeValue>;
+
+    fn insert(
+        &self,
+        program: &mut Program,
+        pairs: Vec<(FrameIdentifier, Self::Input)>,
+    ) -> PyResult<()> {
+        program.frames.frames.extend(
+            pairs
+                .into_iter()
+                .map(|(identifier, attributes)| (identifier, attributes.0.into_iter().collect())),
+        );
+        Ok(())
+    }
+
+    fn remove(
+        &self,
+        program: &mut Program,
+        identifier: &FrameIdentifier,
+    ) -> PyResult<Option<Self::Value>> {
+        let Some(attributes) = program.frames.frames.shift_remove(identifier) else {
+            return Ok(None);
+        };
+        Python::attach(|py| frozen_attributes_view(py, attributes)).map(Some)
+    }
+}
+
+/// The attributes of one frame of a [`Program`], as a live, read-only mapping source.
+///
+/// The attributes of a frame are stored inside the program's `FrameSet`, not as a standalone
+/// Python-visible object, so there is nothing for a nested mapping to hold on to directly.
+/// Instead, the view keeps the program and looks the frame up by its identifier on every access,
+/// which is what makes it live: later changes to the frame's attributes
+/// (e.g., by assigning to `program.frames[frame]`) are visible through it.
+/// If the frame is removed from the program, the view reads as empty.
+///
+/// The view is read-only so that `program.frames[frame]["ATTR"] = value`
+/// raises a `TypeError` rather than silently modifying a temporary copy.
+/// Replace a frame's attributes by assigning a whole mapping to `program.frames[frame]`.
+struct FrameAttributesSource {
+    identifier: FrameIdentifier,
+}
+
+impl FrameAttributesSource {
+    fn attributes<'a>(&self, program: &'a Program) -> Option<&'a FrameAttributes> {
+        program.frames.frames.get(&self.identifier)
+    }
+}
+
+impl views::MappingSource for FrameAttributesSource {
+    type Owner = Program;
+    type Key = String;
+    type Value = AttributeValue;
+
+    fn len(&self, program: &Program) -> usize {
+        self.attributes(program)
+            .map_or(0, |attributes| attributes.len())
+    }
+
+    fn get(&self, program: &Program, name: &String) -> Option<AttributeValue> {
+        self.attributes(program)?.get(name).cloned()
+    }
+
+    fn key_at(&self, program: &Program, position: usize) -> Option<String> {
+        self.attributes(program)?
+            .get_index(position)
+            .map(|(name, _)| name.clone())
+    }
+}
+
+/// Replace the contents of a program's [`IndexMap<String, S>`] field
+/// with the entries of a Python mapping (or iterable of pairs).
+///
+/// The entries are all converted and checked before the program is borrowed,
+/// so the program is unchanged if any of them is invalid,
+/// and it is safe to assign a view of the program's own data back to it.
+///
+/// `S` is the type stored in the field (e.g., `MemoryRegion`),
+/// and `VI` is the type extracted from the Python values (e.g., `Declaration`);
+/// `store` converts the latter to the former, and validates it against its key.
+///
+/// The keys and values are copied out of the Python objects during extraction
+/// (a `String` owns its data, so nothing is borrowed from Python strings),
+/// and then moved into the map.
+/// This costs one pass over the data per assignment of a whole mapping,
+/// which is negligible next to the Python-side work of building that mapping.
+fn replace_string_map<S, VI>(
+    slf: &Bound<'_, Program>,
+    entries: views::KVPairs<String, VI>,
+    map_mut: fn(&mut Program) -> &mut IndexMap<String, S>,
+    store: fn(&str, VI) -> PyResult<S>,
+) -> PyResult<()> {
+    let entries = entries
+        .0
+        .into_iter()
+        .map(|(key, value)| {
+            let value = store(&key, value)?;
+            Ok((key, value))
+        })
+        .collect::<PyResult<IndexMap<_, _>>>()?;
+    *map_mut(&mut *slf.try_borrow_mut()?) = entries;
+    Ok(())
+}
+
+/// Check that a value stored under `key` has the same name as that key.
+fn check_key_matches_name(kind: &str, key: &str, name: &str) -> PyResult<()> {
+    if key == name {
+        Ok(())
+    } else {
+        Err(errors::ValueError::new_err(format!(
+            "cannot store {kind} named {name:?} under the key {key:?}; the name and key must match"
+        )))
+    }
+}
+
+fn check_extern_pragma(key: &Option<String>, pragma: &Pragma) -> PyResult<()> {
+    if pragma.name != "EXTERN" {
+        return Err(errors::ValueError::new_err(format!(
+            "only `PRAGMA EXTERN` can be stored in `pragma_extern_map`, not `PRAGMA {}`",
+            pragma.name
+        )));
+    }
+    let expected = ExternPragmaMap::key_for(pragma);
+    if *key != expected {
+        return Err(errors::ValueError::new_err(format!(
+            "cannot store a pragma whose name is {expected:?} under the key {key:?}; the name and key must match"
+        )));
+    }
+    Ok(())
+}
+
+fn store_gate_definition(key: &str, definition: GateDefinition) -> PyResult<GateDefinition> {
+    check_key_matches_name("gate definition", key, &definition.name)?;
+    Ok(definition)
+}
+
+fn store_circuit_definition(key: &str, circuit: CircuitDefinition) -> PyResult<CircuitDefinition> {
+    check_key_matches_name("circuit definition", key, &circuit.name)?;
+    Ok(circuit)
 }
 
 /// Backwards-compatible trailing argument type for the `wrap_in_loop` function.
@@ -685,6 +1594,161 @@ where
         .map_err(UserFunctionError::TypeError)
 }
 
+/// What can be assigned to `Program.calibrations`.
+#[derive(FromPyObject)]
+enum CalibrationsArg {
+    Set(Calibrations),
+    View(Py<CalibrationsView>),
+}
+
+/// A live, read-only view of a [`Program`]'s calibrations.
+///
+/// It offers the read-only parts of `CalibrationSet`'s interface,
+/// always reflecting the current state of the program.
+/// Methods that would change the calibrations are deliberately absent.
+///
+/// # Why this holds a `Py<Program>`
+///
+/// The other views (`SequenceOf`, `MappingOf`, `SetOf`) each wrap a _single_ collection
+/// behind a Python `collections.abc` interface, and are built from closures over the program.
+/// Calibrations don't fit that mold:
+/// there are two ordered collections (regular and measure calibrations)
+/// plus operations that need both (`expand`, `get_match_for_*`, `to_instructions`).
+/// Neither can be a `Mapping`, because `CalibrationIdentifier` is mutable and unhashable,
+/// so the view is a bespoke class that keeps the program and delegates to `Calibrations`.
+///
+/// # Limitations
+///
+/// Python users might reasonably expect `program.calibrations` to be a `CalibrationSet`.
+/// This view is not:
+/// `isinstance(..., CalibrationSet)` is false, it isn't equal to a `CalibrationSet`,
+/// it isn't itself a `Sequence` (only `calibrations` and `measure_calibrations` are),
+/// and it has no `insert_*` or `extend` methods
+/// (calling them raises an `AttributeError`, rather than silently editing a copy).
+/// Operations that need the program raise if it is mutably borrowed at the time.
+///
+/// # Mitigations
+///
+/// Assigning a `CalibrationSet` _or_ a `CalibrationsView` to `program.calibrations` is supported,
+/// so `program.calibrations = program.calibrations` and copying between programs work.
+/// The `calibrations` and `measure_calibrations` properties are live sequences,
+/// and `program.add_instruction` adds new calibrations.
+#[cfg_attr(feature = "stubs", gen_stub_pyclass)]
+#[pyo3::pyclass(module = "quil._quil.program", name = "CalibrationsView", frozen)]
+pub(crate) struct CalibrationsView {
+    program: Py<Program>,
+}
+
+#[cfg_attr(feature = "stubs", gen_stub_pymethods)]
+#[cfg_attr(not(feature = "stubs"), optipy::strip_pyo3(only_stubs))]
+#[pymethods]
+impl CalibrationsView {
+    /// Return a live, read-only sequence of all `CalibrationDefinition`s.
+    #[getter(calibrations)]
+    fn py_calibrations(&self, py: Python<'_>) -> views::SequenceOf<CalibrationDefinition> {
+        views::SequenceOf::new_live(
+            self.program.bind(py).clone(),
+            |program: &Program| program.calibrations.calibrations.len(),
+            |program: &Program, index| {
+                Ok(program.calibrations.calibrations.get_index(index).cloned())
+            },
+        )
+    }
+
+    /// Return a live, read-only sequence of all `MeasureCalibrationDefinition`s.
+    #[getter(measure_calibrations)]
+    fn py_measure_calibrations(
+        &self,
+        py: Python<'_>,
+    ) -> views::SequenceOf<MeasureCalibrationDefinition> {
+        views::SequenceOf::new_live(
+            self.program.bind(py).clone(),
+            |program: &Program| program.calibrations.measure_calibrations.len(),
+            |program: &Program, index| {
+                Ok(program
+                    .calibrations
+                    .measure_calibrations
+                    .get_index(index)
+                    .cloned())
+            },
+        )
+    }
+
+    /// Return the count of contained calibrations, including measurement calibrations.
+    fn __len__(&self, py: Python<'_>) -> PyResult<usize> {
+        Ok(self.program.bind(py).try_borrow()?.calibrations.len())
+    }
+
+    /// Return true if this contains no calibrations of any kind.
+    fn is_empty(&self, py: Python<'_>) -> PyResult<bool> {
+        Ok(self.program.bind(py).try_borrow()?.calibrations.is_empty())
+    }
+
+    /// Return the Quil instructions which describe the contained calibrations.
+    fn to_instructions(&self, py: Python<'_>) -> PyResult<Vec<Instruction>> {
+        Ok(self
+            .program
+            .bind(py)
+            .try_borrow()?
+            .calibrations
+            .to_instructions())
+    }
+
+    /// Given an instruction, return the instructions to which it is expanded if there is a match.
+    /// Recursively calibrate instructions, returning an error if a calibration directly or indirectly
+    /// expands into itself.
+    fn expand(
+        &self,
+        py: Python<'_>,
+        instruction: Instruction,
+        previous_calibrations: Vec<Instruction>,
+    ) -> PyResult<Option<Vec<Instruction>>> {
+        self.program
+            .bind(py)
+            .try_borrow()?
+            .calibrations
+            .py_expand(instruction, previous_calibrations)
+            .map_err(PyErr::from)
+    }
+
+    /// Returns the last-specified ``MeasureCalibrationDefinition`` that matches the target
+    /// qubit (if any), or otherwise the last-specified one that specified no qubit.
+    fn get_match_for_measurement(
+        &self,
+        py: Python<'_>,
+        measurement: &Measurement,
+    ) -> PyResult<Option<MeasureCalibrationDefinition>> {
+        Ok(self
+            .program
+            .bind(py)
+            .try_borrow()?
+            .calibrations
+            .py_get_match_for_measurement(measurement))
+    }
+
+    /// Return the final calibration which matches the gate per the `QuilT` specification.
+    fn get_match_for_gate(
+        &self,
+        py: Python<'_>,
+        gate: &Gate,
+    ) -> PyResult<Option<CalibrationDefinition>> {
+        Ok(self
+            .program
+            .bind(py)
+            .try_borrow()?
+            .calibrations
+            .py_get_match_for_gate(gate))
+    }
+
+    #[gen_stub(skip)]
+    fn __traverse__(
+        &self,
+        visit: ::pyo3::PyVisit<'_>,
+    ) -> std::result::Result<(), ::pyo3::PyTraverseError> {
+        visit.call(&self.program)
+    }
+}
+
 #[cfg_attr(feature = "stubs", gen_stub_pymethods)]
 #[pymethods]
 impl Calibrations {
@@ -720,10 +1784,10 @@ impl Calibrations {
     #[pyo3(name = "expand")]
     fn py_expand(
         &self,
-        instruction: &Instruction,
+        instruction: Instruction,
         previous_calibrations: Vec<Instruction>,
     ) -> Result<Option<Vec<Instruction>>> {
-        self.expand(instruction, &previous_calibrations)
+        self.expand(&instruction, &previous_calibrations)
     }
 
     /// Returns the last-specified ``MeasureCalibrationDefinition`` that matches the target
@@ -797,7 +1861,8 @@ impl FrameSet {
         self.get_keys().into_iter().cloned().collect()
     }
 
-    fn get_all_frames(&self) -> HashMap<FrameIdentifier, FrameAttributes> {
+    /// Return all frames and their attributes, in the order they were defined.
+    fn get_all_frames(&self) -> IndexMap<FrameIdentifier, FrameAttributes> {
         self.frames.clone()
     }
 
@@ -828,7 +1893,7 @@ impl CalibrationSource {
 
 /// A source map describing how instructions in a source program were
 /// expanded into a target program. Each entry describes an instruction
-/// index in the source program which were expanded accordingto either
+/// index in the source program which was expanded according to either
 /// a calibration or a sequence gate definition.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "stubs", gen_stub_pyclass)]
@@ -894,7 +1959,7 @@ impl InstructionSourceMap {
         self.0.list_sources(&target_index)
     }
 
-    /// Given a particular calibration (`DEFCAL` or `DEFCAL MEASURE`), =
+    /// Given a particular calibration (`DEFCAL` or `DEFCAL MEASURE`),
     /// return the locations in the source which were expanded using that calibration.
     ///
     /// This is `O(n)` where `n` is the number of first-level calibration expansions performed,
@@ -1044,14 +2109,14 @@ impl OwnedDefGateSequenceExpansion {
 // Note, should we want to support rewrites from Python, we can expose an additional
 // pyo3 type that wraps classes implementing the required Python interface. See the pyo3
 // [trait bound](https://pyo3.rs/main/trait-bounds.html) documentation.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, FromPyObject)]
 #[cfg_attr(feature = "stubs", gen_stub_pyclass_complex_enum)]
 #[pyo3::pyclass(
     name = "InstructionTarget",
     module = "quil._quil.program",
     eq,
     frozen,
-    from_py_object
+    skip_from_py_object
 )]
 pub enum FlatExpansionResult {
     Unmodified(InstructionIndex),
@@ -1165,27 +2230,33 @@ impl SourceMapIndexable<OwnedGateSignature> for FlatExpansionResult {
 }
 
 #[derive(FromPyObject, IntoPyObject, IntoPyObjectRef)]
-struct PyQubitResolver(Py<PyFunction>);
+struct PyQubitResolver(Py<PyAny>);
 #[derive(FromPyObject, IntoPyObject, IntoPyObjectRef)]
-struct PyTargetResolver(Py<PyFunction>);
+struct PyTargetResolver(Py<PyAny>);
 
 #[cfg(feature = "stubs")]
 mod stubs {
-    use pyo3_stub_gen::{PyStubType, TypeInfo};
+    use pyo3_stub_gen::{impl_stub_type, type_alias};
 
-    use super::{InstructionIndex, Seconds};
+    use super::{
+        AttributeValue, Calibrations, CalibrationsArg, CalibrationsView, EndTargetParam,
+        FrameIdentifier, FrameSet, FramesArg, Target,
+    };
+    use crate::quilpy::views;
 
-    impl PyStubType for InstructionIndex {
-        fn type_output() -> TypeInfo {
-            TypeInfo::builtin("int")
-        }
-    }
-
-    impl PyStubType for Seconds {
-        fn type_output() -> TypeInfo {
-            TypeInfo::builtin("float")
-        }
-    }
+    impl_stub_type!(EndTargetParam = Target | u32);
+    impl_stub_type!(super::InstructionIndex = usize);
+    impl_stub_type!(super::Seconds = f64);
+    impl_stub_type!(CalibrationsArg = Calibrations | CalibrationsView);
+    impl_stub_type!(
+        FramesArg = FrameSet
+            | views::KVPairs<FrameIdentifier, views::KVPairs<String, AttributeValue>>
+    );
+    type_alias!(
+        "quil._quil.program",
+        InstructionIndex = super::InstructionIndex
+    );
+    type_alias!("quil._quil.program", Seconds = super::Seconds);
 }
 
 /// A Schedule is a ``DependencyGraph`` flattened into a linear sequence of instructions,
@@ -1363,6 +2434,15 @@ impl BasicBlockOwned {
     #[getter]
     fn label(&self) -> Option<Target> {
         self.label.clone()
+    }
+
+    #[gen_stub(override_return_type(
+        type_repr = "builtins.list[_quil.instructions.Instruction]",
+        imports=("quil._quil", "builtins"),
+    ))]
+    #[getter]
+    fn instructions(&self) -> Vec<Instruction> {
+        self.instructions.clone()
     }
 
     /// The control flow terminator instruction of the block, if any.

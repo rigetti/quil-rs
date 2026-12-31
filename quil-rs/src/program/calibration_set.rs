@@ -75,6 +75,11 @@ where
         self.data.len()
     }
 
+    /// Returns the calibration at the given position in insertion order.
+    pub(crate) fn get_index(&self, index: usize) -> Option<&T> {
+        self.data.get(index)
+    }
+
     /// Returns whether the [`CalibrationSet`] is empty.
     pub fn is_empty(&self) -> bool {
         self.len() == 0

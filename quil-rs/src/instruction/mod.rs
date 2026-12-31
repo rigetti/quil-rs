@@ -17,9 +17,6 @@ use std::{collections::HashSet, fmt, iter, str::FromStr};
 use itertools::Itertools as _;
 use nom_locate::LocatedSpan;
 
-#[cfg(feature = "stubs")]
-use pyo3_stub_gen::derive::{gen_stub_pyclass_complex_enum, gen_stub_pymethods};
-
 use crate::{
     expression::Expression,
     parser::{lex, parse_instructions},
@@ -81,7 +78,10 @@ pub use self::{
     waveform::{Waveform, WaveformDefinition, WaveformInvocation, WaveformParameters},
 };
 
+pub(crate) use self::declaration::write_declaration;
+pub(crate) use self::frame::write_frame_definition;
 pub(crate) use self::gate::GateSignature;
+pub(crate) use self::waveform::write_waveform_definition;
 
 #[derive(Clone, Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ValidationError {
@@ -93,56 +93,10 @@ pub enum ValidationError {
 
 /// A Quil instruction.
 ///
-/// Each variant (for Python users, each nested subclass)
-/// corresponds to a possible type of Quil instruction,
-/// which is accessible as a member within the variant.
-///
-/// # Python Users
-///
-/// The subclasses of this class are class attributes defined on it,
-/// and can be used to "wrap" instructions when they should be stored together.
-/// In particular, they are *NOT* the instruction classes you'd typically create,
-/// and instances of instruction classes are *NOT* subclasses of this class:
-///
-/// ```python
-/// >>> from quil.instructions import Instruction, Gate, Qubit
-/// >>> issubclass(Instruction.Gate, Instruction)
-/// True
-/// >>> issubclass(Gate, Instruction)
-/// False
-/// >>> g = Gate("X", (), (Qubit.Fixed(0),), ())
-/// >>> isinstance(g, Gate)
-/// True
-/// >>> isinstance(g, Instruction.Gate)
-/// False
-/// >>> g_instr = Instruction.Gate(g)
-/// >>> isinstance(g_instr, Gate)
-/// False
-/// >>> isinstance(g_instr, Instruction.Gate)
-/// True
-/// >>> isinstance(g_instr._0, Gate)
-/// True
-/// >>> g_instr._0 == g
-/// True
-/// ```
-///
-/// The point of this class is to wrap different kinds of instructions
-/// when stored together in a collection, all of which are of type `Instruction`.
-/// You can check for different instruction variants and destructure them using `match`:
-///
-/// ```python
-/// match g_instr:
-///     case Instruction.Gate(gate):
-///         assert isinstance(gate, Gate)
-///     case Instruction.Wait() | Instruction.Nop():
-///         # note the `()` -- these aren't like Python's enumerations!
-/// ```
+/// Each variant corresponds to a possible type of Quil instruction,
+/// which is accessible as a member within the variant,
+/// excepting the `Halt`, `Nop`, and `Wait` variants, which are unit variants.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "stubs", gen_stub_pyclass_complex_enum)]
-#[cfg_attr(
-    feature = "python",
-    pyo3::pyclass(module = "quil._quil.instructions", eq, frozen, from_py_object)
-)]
 pub enum Instruction {
     Arithmetic(Arithmetic),
     BinaryLogic(BinaryLogic),
@@ -159,12 +113,7 @@ pub enum Instruction {
     FrameDefinition(FrameDefinition),
     Gate(Gate),
     GateDefinition(GateDefinition),
-    // Developer note: In Rust, this could be just `Halt`,
-    // but to be compatible with PyO3's "complex enums",
-    // it has to be an empty tuple variant.
-    // The same restriction applies `Nop` and `Wait`,
-    // as well as those in the `Expression` enumeration.
-    Halt(),
+    Halt,
     Include(Include),
     Jump(Jump),
     JumpUnless(JumpUnless),
@@ -174,7 +123,7 @@ pub enum Instruction {
     MeasureCalibrationDefinition(MeasureCalibrationDefinition),
     Measurement(Measurement),
     Move(Move),
-    Nop(),
+    Nop,
     Pragma(Pragma),
     Pulse(Pulse),
     RawCapture(RawCapture),
@@ -188,11 +137,9 @@ pub enum Instruction {
     SwapPhases(SwapPhases),
     UnaryLogic(UnaryLogic),
     WaveformDefinition(WaveformDefinition),
-    Wait(),
+    Wait,
 }
 
-#[cfg_attr(feature = "stubs", gen_stub_pymethods)]
-#[cfg_attr(feature = "python", pyo3::pymethods)]
 impl Instruction {
     /// Returns true if the instruction is a Quil-T instruction.
     pub fn is_quil_t(&self) -> bool {
@@ -223,7 +170,7 @@ impl Instruction {
             | Instruction::Exchange(_)
             | Instruction::Gate(_)
             | Instruction::GateDefinition(_)
-            | Instruction::Halt()
+            | Instruction::Halt
             | Instruction::Include(_)
             | Instruction::Jump(_)
             | Instruction::JumpUnless(_)
@@ -232,11 +179,11 @@ impl Instruction {
             | Instruction::Load(_)
             | Instruction::Measurement(_)
             | Instruction::Move(_)
-            | Instruction::Nop()
+            | Instruction::Nop
             | Instruction::Pragma(_)
             | Instruction::Reset(_)
             | Instruction::Store(_)
-            | Instruction::Wait()
+            | Instruction::Wait
             | Instruction::UnaryLogic(_) => false,
         }
     }
@@ -423,9 +370,9 @@ impl Quil for Instruction {
             Instruction::WaveformDefinition(waveform_definition) => {
                 waveform_definition.write(f, fall_back_to_debug)
             }
-            Instruction::Halt() => write!(f, "HALT").map_err(Into::into),
-            Instruction::Nop() => write!(f, "NOP").map_err(Into::into),
-            Instruction::Wait() => write!(f, "WAIT").map_err(Into::into),
+            Instruction::Halt => write!(f, "HALT").map_err(Into::into),
+            Instruction::Nop => write!(f, "NOP").map_err(Into::into),
+            Instruction::Wait => write!(f, "WAIT").map_err(Into::into),
             Instruction::Jump(jump) => jump.write(f, fall_back_to_debug),
             Instruction::JumpUnless(jump) => jump.write(f, fall_back_to_debug),
             Instruction::JumpWhen(jump) => jump.write(f, fall_back_to_debug),
@@ -665,7 +612,7 @@ impl Instruction {
             | Instruction::FrameDefinition(_)
             | Instruction::Gate(_)
             | Instruction::GateDefinition(_)
-            | Instruction::Halt()
+            | Instruction::Halt
             | Instruction::Include(_)
             | Instruction::Jump(_)
             | Instruction::JumpUnless(_)
@@ -675,20 +622,22 @@ impl Instruction {
             | Instruction::MeasureCalibrationDefinition(_)
             | Instruction::Measurement(_)
             | Instruction::Move(_)
-            | Instruction::Nop()
+            | Instruction::Nop
             | Instruction::Pragma(_)
             | Instruction::Store(_)
             | Instruction::UnaryLogic(_)
             | Instruction::WaveformDefinition(_)
-            | Instruction::Wait() => None,
+            | Instruction::Wait => None,
         }
     }
 
-    /// Return immutable references to the [`Qubit`]s contained within an instruction
-    #[allow(dead_code)]
+    /// Return immutable references to the [`Qubit`]s contained within an instruction.
+    ///
+    /// This includes the qubits of frames (e.g. for `SET-PHASE` and `SWAP-PHASES`) and, for
+    /// definitions that contain other instructions, the qubits of those instructions.
     pub fn get_qubits(&self) -> Vec<&Qubit> {
+        // This match is exhaustive so that new instructions must decide how they contribute.
         match self {
-            Instruction::Gate(gate) => gate.qubits.iter().collect(),
             Instruction::CalibrationDefinition(calibration) => calibration
                 .identifier
                 .qubits
@@ -710,24 +659,70 @@ impl Instruction {
                     )
                     .collect()
             }
+            // TODO(#497):
+            // The declared qubit variables are `String`s, so they can't be returned here
+            // without changing the type within the `CircuitDefinition`;
+            // the direct consequence is that this doesn't include qubits
+            // which are declared but not used in any instructions within the circuit.
+            Instruction::CircuitDefinition(circuit) => circuit
+                .instructions
+                .iter()
+                .flat_map(|inst| inst.get_qubits())
+                .collect(),
             Instruction::Measurement(measurement) => vec![&measurement.qubit],
             Instruction::Reset(reset) => match &reset.qubit {
                 Some(qubit) => vec![qubit],
                 None => vec![],
             },
-            Instruction::Delay(delay) => delay.qubits.iter().collect(),
-            Instruction::Fence(fence) => fence.qubits.iter().collect(),
-            Instruction::Capture(capture) => capture.frame.qubits.iter().collect(),
-            Instruction::Pulse(pulse) => pulse.frame.qubits.iter().collect(),
-            Instruction::RawCapture(raw_capture) => raw_capture.frame.qubits.iter().collect(),
-            _ => vec![],
+            Instruction::Gate(Gate { qubits, .. })
+            | Instruction::Delay(Delay { qubits, .. })
+            | Instruction::Fence(Fence { qubits, .. }) => qubits.iter().collect(),
+            Instruction::FrameDefinition(FrameDefinition {
+                identifier: frame, ..
+            })
+            | Instruction::Capture(Capture { frame, .. })
+            | Instruction::Pulse(Pulse { frame, .. })
+            | Instruction::RawCapture(RawCapture { frame, .. })
+            | Instruction::SetFrequency(SetFrequency { frame, .. })
+            | Instruction::SetPhase(SetPhase { frame, .. })
+            | Instruction::SetScale(SetScale { frame, .. })
+            | Instruction::ShiftFrequency(ShiftFrequency { frame, .. })
+            | Instruction::ShiftPhase(ShiftPhase { frame, .. }) => frame.qubits.iter().collect(),
+            Instruction::SwapPhases(SwapPhases { frame_1, frame_2 }) => {
+                frame_1.qubits.iter().chain(frame_2.qubits.iter()).collect()
+            }
+            Instruction::Arithmetic(_)
+            | Instruction::BinaryLogic(_)
+            | Instruction::Call(_)
+            | Instruction::Convert(_)
+            | Instruction::Comparison(_)
+            | Instruction::Declaration(_)
+            | Instruction::Exchange(_)
+            | Instruction::GateDefinition(_)
+            | Instruction::Halt
+            | Instruction::Include(_)
+            | Instruction::Jump(_)
+            | Instruction::JumpUnless(_)
+            | Instruction::JumpWhen(_)
+            | Instruction::Label(_)
+            | Instruction::Load(_)
+            | Instruction::Move(_)
+            | Instruction::Nop
+            | Instruction::Pragma(_)
+            | Instruction::Store(_)
+            | Instruction::UnaryLogic(_)
+            | Instruction::WaveformDefinition(_)
+            | Instruction::Wait => vec![],
         }
     }
 
-    /// Return mutable references to the [`Qubit`]s contained within an instruction
+    /// Return mutable references to the [`Qubit`]s contained within an instruction.
+    ///
+    /// This includes the qubits of frames (e.g. for `SET-PHASE` and `SWAP-PHASES`) and, for
+    /// definitions that contain other instructions, the qubits of those instructions.
     pub fn get_qubits_mut(&mut self) -> Vec<&mut Qubit> {
+        // This match is exhaustive so that new instructions must decide how they contribute.
         match self {
-            Instruction::Gate(gate) => gate.qubits.iter_mut().collect(),
             Instruction::CalibrationDefinition(calibration) => calibration
                 .identifier
                 .qubits
@@ -749,17 +744,64 @@ impl Instruction {
                     )
                     .collect()
             }
+            // TODO(#497):
+            // The declared qubit variables are `String`s, so they can't be returned here
+            // without changing the type within the `CircuitDefinition`;
+            // the direct consequence is that this doesn't include qubits
+            // which are declared but not used in any instructions within the circuit.
+            Instruction::CircuitDefinition(circuit) => circuit
+                .instructions
+                .iter_mut()
+                .flat_map(|inst| inst.get_qubits_mut())
+                .collect(),
             Instruction::Measurement(measurement) => vec![&mut measurement.qubit],
             Instruction::Reset(reset) => match &mut reset.qubit {
                 Some(qubit) => vec![qubit],
                 None => vec![],
             },
-            Instruction::Delay(delay) => delay.qubits.iter_mut().collect(),
-            Instruction::Fence(fence) => fence.qubits.iter_mut().collect(),
-            Instruction::Capture(capture) => capture.frame.qubits.iter_mut().collect(),
-            Instruction::Pulse(pulse) => pulse.frame.qubits.iter_mut().collect(),
-            Instruction::RawCapture(raw_capture) => raw_capture.frame.qubits.iter_mut().collect(),
-            _ => vec![],
+            Instruction::Gate(Gate { qubits, .. })
+            | Instruction::Delay(Delay { qubits, .. })
+            | Instruction::Fence(Fence { qubits, .. }) => qubits.iter_mut().collect(),
+            Instruction::FrameDefinition(FrameDefinition {
+                identifier: frame, ..
+            })
+            | Instruction::Capture(Capture { frame, .. })
+            | Instruction::Pulse(Pulse { frame, .. })
+            | Instruction::RawCapture(RawCapture { frame, .. })
+            | Instruction::SetFrequency(SetFrequency { frame, .. })
+            | Instruction::SetPhase(SetPhase { frame, .. })
+            | Instruction::SetScale(SetScale { frame, .. })
+            | Instruction::ShiftFrequency(ShiftFrequency { frame, .. })
+            | Instruction::ShiftPhase(ShiftPhase { frame, .. }) => {
+                frame.qubits.iter_mut().collect()
+            }
+            Instruction::SwapPhases(SwapPhases { frame_1, frame_2 }) => frame_1
+                .qubits
+                .iter_mut()
+                .chain(frame_2.qubits.iter_mut())
+                .collect(),
+            Instruction::Arithmetic(_)
+            | Instruction::BinaryLogic(_)
+            | Instruction::Call(_)
+            | Instruction::Convert(_)
+            | Instruction::Comparison(_)
+            | Instruction::Declaration(_)
+            | Instruction::Exchange(_)
+            | Instruction::GateDefinition(_)
+            | Instruction::Halt
+            | Instruction::Include(_)
+            | Instruction::Jump(_)
+            | Instruction::JumpUnless(_)
+            | Instruction::JumpWhen(_)
+            | Instruction::Label(_)
+            | Instruction::Load(_)
+            | Instruction::Move(_)
+            | Instruction::Nop
+            | Instruction::Pragma(_)
+            | Instruction::Store(_)
+            | Instruction::UnaryLogic(_)
+            | Instruction::WaveformDefinition(_)
+            | Instruction::Wait => vec![],
         }
     }
 
@@ -921,7 +963,7 @@ impl InstructionHandler for DefaultHandler {
     fn is_scheduled(&self, instruction: &Instruction) -> bool {
         match instruction {
             Instruction::Reset(_) => false,
-            Instruction::Wait() => true,
+            Instruction::Wait => true,
             _ => self.role(instruction) == InstructionRole::RFControl,
         }
     }
@@ -962,15 +1004,15 @@ impl InstructionHandler for DefaultHandler {
             | Instruction::Move(_)
             | Instruction::Exchange(_)
             | Instruction::Load(_)
-            | Instruction::Nop()
+            | Instruction::Nop
             | Instruction::Pragma(_)
             | Instruction::Store(_) => InstructionRole::ClassicalCompute,
 
-            Instruction::Halt()
+            Instruction::Halt
             | Instruction::Jump(_)
             | Instruction::JumpWhen(_)
             | Instruction::JumpUnless(_)
-            | Instruction::Wait() => InstructionRole::ControlFlow,
+            | Instruction::Wait => InstructionRole::ControlFlow,
         }
     }
 
@@ -1294,12 +1336,12 @@ impl InstructionHandler for DefaultHandler {
             Instruction::Declaration(_)
             | Instruction::Fence(_)
             | Instruction::FrameDefinition(_)
-            | Instruction::Halt()
-            | Instruction::Wait()
+            | Instruction::Halt
+            | Instruction::Wait
             | Instruction::Include(_)
             | Instruction::Jump(_)
             | Instruction::Label(_)
-            | Instruction::Nop()
+            | Instruction::Nop
             | Instruction::Pragma(_)
             | Instruction::Reset(_)
             | Instruction::SwapPhases(_) => MemoryAccesses::none(),

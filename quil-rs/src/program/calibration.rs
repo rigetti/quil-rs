@@ -62,15 +62,17 @@ pub struct Calibrations {
 #[cfg_attr(feature = "python", pyo3::pymethods)]
 #[cfg_attr(not(feature = "python"), strip_pyo3)]
 impl Calibrations {
-    /// Return the count of contained calibrations.
+    // TODO(migration-guide): Note that this and `is_empty` now count `measure_calibrations` too,
+    // which is technically a breaking change, but in fact a bug fix.
+    /// Return the count of contained calibrations, including measurement calibrations.
     #[pyo3(name = "__len__")]
     pub fn len(&self) -> usize {
-        self.calibrations.len()
+        self.calibrations.len() + self.measure_calibrations.len()
     }
 
-    /// Return true if this contains no data.
+    /// Return true if this contains no calibrations of any kind.
     pub fn is_empty(&self) -> bool {
-        self.calibrations.is_empty()
+        self.calibrations.is_empty() && self.measure_calibrations.is_empty()
     }
 
     /// Insert a [`CalibrationDefinition`] into the set.
@@ -880,11 +882,11 @@ X 0
             .unwrap();
         let expected = CalibrationExpansionOutput {
             new_instructions: vec![
-                crate::instruction::Instruction::Nop(),
-                crate::instruction::Instruction::Wait(),
-                crate::instruction::Instruction::Halt(),
-                crate::instruction::Instruction::Nop(),
-                crate::instruction::Instruction::Wait(),
+                crate::instruction::Instruction::Nop,
+                crate::instruction::Instruction::Wait,
+                crate::instruction::Instruction::Halt,
+                crate::instruction::Instruction::Nop,
+                crate::instruction::Instruction::Wait,
             ],
             detail: CalibrationExpansion {
                 calibration_used: CalibrationSource::Calibration(CalibrationIdentifier {

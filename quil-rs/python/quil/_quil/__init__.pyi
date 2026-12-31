@@ -9,14 +9,20 @@ and breaking changes should be expected between minor versions.
 """
 
 import builtins
+import collections.abc
+import typing
 from . import expression
 from . import instructions
 from . import program
 from . import validation
 from . import waveform
 __all__ = [
+    "ArrayError",
+    "MappingIterator",
     "PickleError",
     "QuilError",
+    "SequenceIterator",
+    "SetIterator",
     "ToQuilStringError",
     "ValueError",
     "expression",
@@ -25,6 +31,23 @@ __all__ = [
     "validation",
     "waveform",
 ]
+
+class ArrayError(ValueError):
+    r"""
+    Raised when an array argument has an inappropriate value.
+    """
+    ...
+
+@typing.final
+class MappingIterator:
+    r"""
+    A standalone, single-pass iterator over the keys of a [`Mapping`].
+    
+    This is an internal class not intended for direct construction by Python users.
+    """
+    def __iter__(self) -> MappingIterator: ...
+    def __length_hint__(self) -> builtins.int: ...
+    def __next__(self) -> typing.Any: ...
 
 class PickleError(QuilError):
     r"""
@@ -38,6 +61,28 @@ class QuilError(builtins.Exception):
     """
     ...
 
+@typing.final
+class SequenceIterator:
+    r"""
+    A standalone, single-pass iterator handed back by `Sequence.__iter__`/`Sequence.__reversed__`.
+    
+    This is an internal class not intended for direct construction by Python users.
+    """
+    def __iter__(self) -> SequenceIterator: ...
+    def __length_hint__(self) -> builtins.int: ...
+    def __next__(self) -> typing.Any: ...
+
+@typing.final
+class SetIterator:
+    r"""
+    A standalone, single-pass iterator over the elements of a [`Set`].
+    
+    This is an internal class not intended for direct construction by Python users.
+    """
+    def __iter__(self) -> SetIterator: ...
+    def __length_hint__(self) -> builtins.int: ...
+    def __next__(self) -> typing.Any: ...
+
 class ToQuilStringError(QuilError):
     r"""
     Errors which can occur when converting a Quil item to a string.
@@ -49,4 +94,247 @@ class ValueError(QuilError):
     Raised when an argument to a quil function has an inappropriate value.
     """
     ...
+
+class _Mapping:
+    r"""
+    A Python class that supports the `Mapping` protocol over data owned by a Rust type.
+    
+    This is an internal class not intended for direct construction by Python users.
+    Some classes in `quil` return this type to provide idiomatic and optimized data access.
+    """
+    def __contains__(self, key: typing.Any) -> builtins.bool:
+        r"""
+        Return `True` if the mapping has an entry for `key`, otherwise `False`.
+        """
+    def __eq__(self, other: typing.Any) -> typing.Any:
+        r"""
+        Compare equal to any `Mapping` with the same items, as `collections.abc.Mapping.__eq__` does.
+        
+        By "same item", we mean that they compare equal, not that they are the same object.
+        """
+    def __getitem__(self, key: typing.Any) -> typing.Any:
+        r"""
+        Return the value for `key` if it is present, otherwise raise `KeyError`.
+        """
+    def __iter__(self) -> MappingIterator:
+        r"""
+        Get an iterator over the mapping's keys.
+        """
+    def __len__(self) -> builtins.int:
+        r"""
+        Return the number of entries in the mapping.
+        """
+    def __repr__(self) -> builtins.str: ...
+    def get(self, key: typing.Any, default: typing.Optional[typing.Any] = None) -> typing.Any:
+        r"""
+        Return the value for `key` if it is present, otherwise `default`.
+        """
+    def items(self) -> typing.Any:
+        r"""
+        A live view of the mapping's `(key, value)` pairs.
+        """
+    def keys(self) -> typing.Any:
+        r"""
+        A live view of the mapping's keys.
+        """
+    def values(self) -> typing.Any:
+        r"""
+        A live view of the mapping's values.
+        """
+
+@typing.final
+class _MutableMapping(_Mapping):
+    r"""
+    A Python class that supports the `MutableMapping` protocol over data owned by a Rust type.
+    
+    This is an internal class not intended for direct construction by Python users.
+    It inherits all of the read-only behavior from [`Mapping`].
+    """
+    def __delitem__(self, key: typing.Any) -> None:
+        r"""
+        Remove `key` and its value, raising `KeyError` if it is not present.
+        """
+    def __ior__(self, other: typing.Any) -> None:
+        r"""
+        Implements `|=`, which is the same as `update`.
+        """
+    def __setitem__(self, key: typing.Any, value: typing.Any) -> None:
+        r"""
+        Set the value for `key`, replacing any existing entry.
+        
+        Note that some mapping types may have invariants
+        that require the key and value to be consistent.
+        See the documentation of the specific method that returned this mapping for details.
+        """
+    def clear(self) -> None:
+        r"""
+        Remove all entries.
+        """
+    def pop(self, key: typing.Any, *default: typing.Any) -> typing.Any:
+        r"""
+        Remove `key` and return its value.
+        
+        If `key` is not present, return `default` if one is given, otherwise raise `KeyError`.
+        """
+    def popitem(self) -> tuple[typing.Any, typing.Any]:
+        r"""
+        Remove and return an arbitrary `(key, value)` pair, preferring the most recently added.
+        
+        Raises `KeyError` if the mapping is empty.
+        """
+    def setdefault(self, key: typing.Any, default: typing.Optional[typing.Any] = None) -> typing.Any:
+        r"""
+        Set the value for `key` if it is not present, and return the value now stored.
+        
+        Like `__setitem__`, this method may be subject to invariants of the mapping type.
+        """
+    def update(self, other: typing.Optional[typing.Any] = None, /, **kwargs: typing.Any) -> None:
+        r"""
+        Set all of the entries from a mapping or an iterable of pairs, and from keyword arguments.
+        
+        If any key or value is invalid, no entries are changed.
+        """
+
+@typing.final
+class _MutableSequence(_Sequence):
+    r"""
+    A Python class that supports the `MutableSequence` protocol over data owned by a Rust type.
+    
+    This is an internal class not intended for direct construction by Python users.
+    """
+    def __delitem__(self, index: builtins.int | slice) -> None:
+        r"""
+        Delete the item at an index, or the items in a slice, like `list.__delitem__`.
+        """
+    def __iadd__(self, iterable: typing.Any) -> None:
+        r"""
+        Implements `+=`, which is the same as `extend`.
+        """
+    def __setitem__(self, index: builtins.int | slice, value: typing.Any) -> None:
+        r"""
+        Replace the item at an index, or the items in a slice, like `list.__setitem__`.
+        
+        Assigning to a slice with a step of 1 may change the sequence's length;
+        assigning to an extended slice requires exactly as many items as the slice selects.
+        """
+    def append(self, value: typing.Any) -> None:
+        r"""
+        Append `value` to the end of the sequence.
+        """
+    def clear(self) -> None:
+        r"""
+        Remove all items from the sequence.
+        """
+    def extend(self, iterable: typing.Any) -> None:
+        r"""
+        Append all of the items in `iterable` to the end of the sequence.
+        
+        If any item is invalid, none are appended.
+        """
+    def insert(self, index: builtins.int, value: typing.Any) -> None:
+        r"""
+        Insert `value` before `index`.
+        
+        Like `list.insert`, an out-of-range `index` is clamped to the start or end.
+        """
+    def pop(self, index: builtins.int = -1) -> typing.Any:
+        r"""
+        Remove and return the item at `index` (the last item by default).
+        
+        Raises `IndexError` if the sequence is empty or `index` is out of range.
+        """
+    def remove(self, value: typing.Any) -> None:
+        r"""
+        Remove the first occurrence of `value`.
+        
+        Raises `ValueError` if `value` is not present.
+        """
+    def reverse(self) -> None:
+        r"""
+        Reverse the sequence in place.
+        """
+
+class _Sequence:
+    r"""
+    A Python class that supports the `Sequence` protocol over data owned by a Rust type.
+    
+    This is an internal class not intended for direct construction by Python users.
+    Some classes in `quil` return this type to provide idiomatic and optimized data access.
+    """
+    def __contains__(self, value: typing.Any) -> builtins.bool: ...
+    def __eq__(self, other: typing.Any) -> builtins.bool:
+        r"""
+        Compare equal to any `Sequence` with the same items in the same order,
+        as `collections.abc.Sequence.__eq__` does.
+        
+        By "same item", we mean that they compare equal, not that they are the same object.
+        """
+    def __getitem__(self, index: builtins.int | slice) -> typing.Any | collections.abc.Sequence[typing.Any]: ...
+    def __iter__(self) -> SequenceIterator: ...
+    def __len__(self) -> builtins.int: ...
+    def __length_hint__(self) -> builtins.int: ...
+    def __repr__(self) -> builtins.str: ...
+    def __reversed__(self) -> SequenceIterator: ...
+    def count(self, value: typing.Any) -> builtins.int:
+        r"""
+        Return the number of occurrences of `value`.
+        
+        Part of the `collections.abc.Sequence` interface.
+        """
+    def index(self, value: typing.Any, start: builtins.int = 0, stop: typing.Optional[builtins.int] = None) -> builtins.int:
+        r"""
+        Return the index of the first occurrence of `value`.
+        
+        Raises `ValueError` if `value` is not present.
+        
+        Part of the `collections.abc.Sequence` interface.
+        """
+
+@typing.final
+class _Set:
+    r"""
+    A Python class that supports the read-only `Set` protocol over data owned by a Rust type.
+    
+    This is an internal class not intended for direct construction by Python users.
+    Some classes in `quil` return this type to provide idiomatic and optimized data access.
+    """
+    def __and__(self, other: typing.Any) -> typing.Any: ...
+    def __contains__(self, value: typing.Any) -> builtins.bool:
+        r"""
+        Return `True` if `value` is an element of the set, otherwise `False`.
+        """
+    def __eq__(self, other: typing.Any) -> typing.Any:
+        r"""
+        Compare equal to any `Set` with the same elements.
+        """
+    def __ge__(self, other: typing.Any) -> typing.Any: ...
+    def __gt__(self, other: typing.Any) -> typing.Any: ...
+    def __iter__(self) -> SetIterator:
+        r"""
+        Get an iterator over the set's elements.
+        """
+    def __le__(self, other: typing.Any) -> typing.Any: ...
+    def __len__(self) -> builtins.int:
+        r"""
+        Return the number of elements in the set.
+        """
+    def __lt__(self, other: typing.Any) -> typing.Any: ...
+    def __or__(self, other: typing.Any) -> typing.Any: ...
+    def __rand__(self, other: typing.Any) -> typing.Any: ...
+    def __repr__(self) -> builtins.str: ...
+    def __ror__(self, other: typing.Any) -> typing.Any: ...
+    def __rsub__(self, other: typing.Any) -> typing.Any: ...
+    def __rxor__(self, other: typing.Any) -> typing.Any: ...
+    def __sub__(self, other: typing.Any) -> typing.Any: ...
+    def __xor__(self, other: typing.Any) -> typing.Any: ...
+    @classmethod
+    def _from_iterable(cls, iterable: typing.Any) -> set:
+        r"""
+        Used by the operators inherited from `collections.abc.Set` to build their results,
+        which are always built-in `set`s.
+        """
+    def isdisjoint(self, other: typing.Any) -> typing.Any:
+        r"""
+        Return `True` if this set has no elements in common with `other`.
+        """
 
